@@ -52,6 +52,11 @@ panel-build:
 panel-dev:
     cd panel && npm start
 
+# Open the parametric case in OpenSCAD (macOS); on Linux run openscad directly.
+openscad:
+    @echo "open hardware/case/case.scad or hardware/case/coupon.scad in OpenSCAD"
+    @open -a OpenSCAD hardware/case/case.scad 2>/dev/null || true
+
 # Replay a WAV through STT -> streaming LLM -> sentence TTS with timings.
 replay file:
     {{run}} python scripts/replay.py {{file}}

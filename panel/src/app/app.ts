@@ -1,14 +1,19 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { NgtCanvas } from 'angular-three/dom';
 import { InputKind } from './app.models';
+import { ViewerService } from './viewer.service';
 import { WalkiePanelService } from './walkie-panel.service';
+import { WalkieScene } from './walkie-scene';
 
 @Component({
   selector: 'app-root',
+  imports: [NgtCanvas, WalkieScene],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App implements OnInit {
   protected readonly panel = inject(WalkiePanelService);
+  protected readonly viewer = inject(ViewerService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly pttActive = signal(false);

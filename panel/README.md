@@ -5,6 +5,10 @@ instrument panel served by the daemon on `:8765` so you can observe and, later,
 drive the device from a laptop or phone browser.
 
 - Stack: Angular (latest stable), standalone components, no SSR, no NgRx.
+- 3D viewer: [Angular Three](https://angularthree.org/) v5 (`angular-three` +
+  `three`) renders a walkie model whose dimensions mirror
+  `hardware/case/config.scad`. LED colour follows daemon state and the side PTT
+  lights up while listening. Drag to orbit, double-click to reset the view.
 - Served as static files by the daemon. No Node.js on the Pi: build from the Mac
   and ship `panel/dist` with `just deploy`.
 - Out of scope: it is never displayed on the device and must not be required for

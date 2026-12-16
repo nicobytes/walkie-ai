@@ -47,6 +47,8 @@ just build     # compile config/persona.yaml -> build/persona.json (hash)
 just bench     # list planned benchmarks (E01–E03, E08)
 just validate  # validate persona + config without network
 just replay build/tts-samples/kokoro_em_alex.wav --out build/reply.wav
+just panel-build  # build Angular panel + Angular Three 3D preview into panel/dist
+just openscad     # open hardware/case/case.scad in OpenSCAD (macOS)
 ```
 
 ## Repository layout
@@ -56,10 +58,10 @@ config/      app.yaml (languages, limits, pins) · models.yaml (slots) · person
 walkie/      daemon: states, app, config, persona, hw/, audio/, llm/, api/
 specs/       objective, constraints, decisions (ADRs), 12 experiment cards, backlog
 tests/       L0 unit tests (no network, no models, no hardware)
-scripts/     build_persona, bench (skeleton), replay (skeleton), deploy_pi
+scripts/     build_persona, bench, replay, exp_e01/e03/e04, deploy_pi
 deploy/      systemd unit + Pi bootstrap draft
-hardware/    BOM, wiring, parametric OpenSCAD case            (added in M4/M6)
-panel/       Angular LAN admin panel                          (scaffolded in M1)
+hardware/    BOM, wiring, parametric OpenSCAD case (hardware/case/*.scad)
+panel/       Angular LAN admin panel + Angular Three 3D walkie preview
 docs/        architecture.md
 ```
 

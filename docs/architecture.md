@@ -75,8 +75,10 @@ for M4/M7.
 `GET /api/state`, `GET /api/events` (SSE snapshot stream) and `POST /api/input`
 (button pad). It is started only when `--dev` or panel is enabled in config;
 `--prod` always disables it. The Angular client lives in `panel/` (built to
-`panel/dist` on the Mac and served as static files by the daemon). The panel
-is an instrument, never a requirement for the device to work.
+`panel/dist` on the Mac and served as static files by the daemon). Its 3D
+device preview uses Angular Three and mirrors the parametric OpenSCAD case in
+`hardware/case/`. The panel is an instrument, never a requirement for the
+device to work.
 
 ## Persona build
 
