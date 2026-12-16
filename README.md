@@ -15,10 +15,11 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
 > **Status: M0 boilerplate + Phase 0 experiments (E01–E04) done; M1 daemon
-> backends done (Mac), Angular panel + Phase 1 (Pi) pending — see
-> [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Real `litert_http` LLM,
-> `sounddevice` audio, Moonshine STT/TTS, panel input/SSE API and mock mode
-> exist; streaming sentence TTS lands in M2.
+> backends + M2 streaming/TTS pipeline done (Mac); Angular panel + Phase 1 (Pi)
+> pending — see [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Real
+> `litert_http` LLM, `sounddevice` audio, Moonshine STT/TTS (selectable voice),
+> sentence-streaming TTS with overlap/barge-in, replay script, panel input/SSE
+> API and mock mode exist.
 
 ## Quickstart (laptop, mock mode)
 
@@ -45,6 +46,7 @@ Inspect the daemon: `curl http://127.0.0.1:8765/api/state`
 just build     # compile config/persona.yaml -> build/persona.json (hash)
 just bench     # list planned benchmarks (E01–E03, E08)
 just validate  # validate persona + config without network
+just replay build/tts-samples/kokoro_em_alex.wav --out build/reply.wav
 ```
 
 ## Repository layout

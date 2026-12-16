@@ -34,7 +34,7 @@ def test_real_config_loads():
     assert config.persona.id == "walkie-companion"
     assert config.app.gpio.ptt == 17
     assert config.app.panel.port == 8765
-    assert config.app.languages[0].voice == "kokoro_ef_dora"
+    assert config.app.languages[0].voice == "kokoro_em_alex"
     assert config.app.audio.tts_speed == 1.0
 
 

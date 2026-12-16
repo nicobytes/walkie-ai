@@ -1,4 +1,9 @@
-from walkie.audio.chunker import chunk_text, split_sentences
+from walkie.audio.chunker import (
+    StreamingChunker,
+    chunk_text,
+    pop_complete_sentences,
+    split_sentences,
+)
 
 
 def test_split_sentences_spanish_and_english_punctuation() -> None:
@@ -33,3 +38,22 @@ def test_chunk_text_splits_long_clause_by_words() -> None:
     assert len(chunks) >= 3
     assert all(len(chunk) <= 20 for chunk in chunks)
     assert " ".join(chunks) == text
+
+
+def test_pop_complete_sentences_waits_for_whitespace_and_guards_decimals() -> None:
+    assert pop_complete_sentences("Hola. ") == (["Hola."], "")
+    assert pop_complete_sentences("Hola.") == ([], "Hola.")
+    assert pop_complete_sentences("La v 3.14 es") == ([], "La v 3.14 es")
+    complete, tail = pop_complete_sentences("Dr. García llegó. Hola")
+    assert complete == ["Dr. García llegó."]
+    assert tail == "Hola"
+
+
+def test_streaming_chunker_emits_complete_sentences_then_flushes_tail() -> None:
+    chunker = StreamingChunker(max_chars=40)
+    assert chunker.feed("Hola. ") == ["Hola."]
+    assert chunker.feed("¿Todo ") == []
+    assert chunker.feed("bien? ") == ["¿Todo bien?"]
+    assert chunker.feed("Sin puntuación") == []
+    assert chunker.flush() == ["Sin puntuación"]
+    assert chunker.flush() == []

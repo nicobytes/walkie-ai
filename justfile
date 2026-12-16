@@ -40,7 +40,7 @@ build:
 bench:
     {{run}} python scripts/bench.py --list
 
-# Replay a WAV through STT -> LLM -> TTS with timings (lands in M2).
+# Replay a WAV through STT -> streaming LLM -> sentence TTS with timings.
 replay file:
     {{run}} python scripts/replay.py {{file}}
 

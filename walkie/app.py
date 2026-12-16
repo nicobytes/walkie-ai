@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import logging
 import queue
+import threading
+import time
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
 from walkie import __version__
 from walkie.audio.base import AudioIO
+from walkie.audio.chunker import StreamingChunker
 from walkie.audio.stt import STTBackend
 from walkie.audio.tts import TTSBackend
 from walkie.config import AppConfig, ModelsConfig, ModelSlot
@@ -20,12 +24,27 @@ from walkie.states import Event, Machine, State
 
 log = logging.getLogger(__name__)
 
+TTS_CHUNK_MAX_CHARS = 140
+
+
+@dataclass
+class _Turn:
+    id: int
+    language: str
+    persona_prompt: str
+    history: list[dict[str, str]]
+    sample_rate: int
+    cancelled: threading.Event = field(default_factory=threading.Event)
+    failed: bool = False
+
 
 class WalkieApp:
-    """Single-threaded half-duplex loop.
+    """Half-duplex push-to-talk loop.
 
     Hold PTT -> record -> release -> transcribe -> generate -> speak -> idle.
-    Pressing PTT while speaking interrupts playback and starts listening again.
+    Turns run on background workers so the input loop stays responsive:
+    tokens are chunked by sentence, synthesized while the previous chunk
+    plays, and barge-in (PTT while thinking/speaking) cancels the turn.
     """
 
     def __init__(
@@ -58,6 +77,10 @@ class WalkieApp:
         self._model_index = self._index_of_model(config.default_model)
         self._lang_index = self._index_of_language(config.default_language)
         self._queue: queue.Queue[InputEvent] = queue.Queue()
+        self._lock = threading.RLock()
+        self._idle_cond = threading.Condition(self._lock)
+        self._turn: _Turn | None = None
+        self._turn_counter = 0
 
     # ------------------------------------------------------------------ lookups
 
@@ -106,6 +129,7 @@ class WalkieApp:
 
     def stop(self) -> None:
         self.input.stop()
+        self._cancel_active_turn()
 
     def submit(self, event: InputEvent) -> None:
         """Thread-safe entry point for input backends."""
@@ -121,6 +145,20 @@ class WalkieApp:
                 self.handle(event)
         finally:
             self.stop()
+
+    def wait_for_idle(self, timeout: float | None = None) -> bool:
+        """Wait until the active turn finishes (used by tests and scripts)."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        with self._idle_cond:
+            while self._turn is not None:
+                if deadline is None:
+                    self._idle_cond.wait()
+                    continue
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._idle_cond.wait(remaining)
+            return True
 
     # ------------------------------------------------------------------ events
 
@@ -138,26 +176,50 @@ class WalkieApp:
         handler()
 
     def _advance(self, event: Event) -> None:
-        transition = self.machine.handle(event)
-        if transition.changed:
-            log.info(
-                "state: %s -> %s (%s)",
-                transition.before.value,
-                transition.after.value,
-                event.value,
-            )
-        else:
-            log.debug("ignored %s in state %s", event.value, transition.before.value)
+        with self._lock:
+            transition = self.machine.handle(event)
+            if transition.changed:
+                log.info(
+                    "state: %s -> %s (%s)",
+                    transition.before.value,
+                    transition.after.value,
+                    event.value,
+                )
+            else:
+                log.debug("ignored %s in state %s", event.value, transition.before.value)
 
-    def _on_ptt_press(self) -> None:
-        if self.state not in (State.IDLE, State.SPEAKING):
-            self._advance(Event.PTT_PRESS)
-            return
-        if self.state is State.SPEAKING:
-            self.audio.stop_playback()
-        self.audio.record_start()
+    def _advance_for_turn(self, turn: _Turn, event: Event) -> None:
+        with self._lock:
+            if self._turn is not turn or turn.cancelled.is_set():
+                return
+            self._advance(event)
+
+    def _clear_last(self) -> None:
         self.last_transcript = ""
         self.last_reply = ""
+
+    def _cancel_active_turn(self) -> None:
+        with self._lock:
+            turn = self._turn
+            if turn is None:
+                return
+            turn.cancelled.set()
+            self._turn = None
+            self._idle_cond.notify_all()
+        self.audio.stop_playback()
+
+    def _on_ptt_press(self) -> None:
+        if self.state is State.IDLE:
+            self.audio.record_start()
+            self._clear_last()
+            self._advance(Event.PTT_PRESS)
+            return
+        if self.state in (State.SPEAKING, State.THINKING):
+            self._cancel_active_turn()
+            self.audio.record_start()
+            self._clear_last()
+            self._advance(Event.PTT_PRESS)
+            return
         self._advance(Event.PTT_PRESS)
 
     def _on_ptt_release(self) -> None:
@@ -166,14 +228,14 @@ class WalkieApp:
             return
         samples = self.audio.record_stop()
         self._advance(Event.PTT_RELEASE)
-        self._run_turn(samples)
+        self._start_turn(samples)
 
     def _on_model(self) -> None:
         if self.state is not State.IDLE:
             return
         self._model_index = (self._model_index + 1) % len(self.models.slots)
         slot = self.current_model
-        # Selection only in M0. Runtime swap (stop worker -> start new worker)
+        # Selection only in M1. Runtime swap (stop worker -> start new worker)
         # arrives with the model manager in M5.
         log.info("model selected: %s (runtime=%s; swap lands in M5)", slot.id, slot.runtime)
 
@@ -184,54 +246,194 @@ class WalkieApp:
         log.info("language selected: %s", self.language)
 
     def _on_reset(self) -> None:
-        if self.state is State.ERROR:
-            self._advance(Event.RESET)
-        elif self.state is not State.IDLE:
-            self.audio.stop_playback()
-            self._advance(Event.CANCEL)
-        self.history.clear()
-        self.last_transcript = ""
-        self.last_reply = ""
+        self._cancel_active_turn()
+        with self._lock:
+            if self.state is State.ERROR:
+                self._advance(Event.RESET)
+            elif self.state is not State.IDLE:
+                if self.state is State.LISTENING:
+                    self.audio.record_stop()
+                self._advance(Event.CANCEL)
+            self.history.clear()
+            self._clear_last()
         log.info("conversation reset")
 
     # -------------------------------------------------------------------- turn
 
-    def _run_turn(self, samples: np.ndarray) -> None:
+    def _start_turn(self, samples: np.ndarray) -> None:
+        with self._lock:
+            self._turn_counter += 1
+            turn = _Turn(
+                id=self._turn_counter,
+                language=self.language,
+                persona_prompt=self.persona.prompt,
+                history=list(self.history),
+                sample_rate=self.config.audio.sample_rate,
+            )
+            self._turn = turn
+        text_queue: queue.Queue[str | None] = queue.Queue()
+        audio_queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
+
+        threads = [
+            threading.Thread(
+                target=self._synthesize_worker,
+                args=(turn, text_queue, audio_queue),
+                name=f"tts-{turn.id}",
+                daemon=True,
+            ),
+            threading.Thread(
+                target=self._playback_worker,
+                args=(turn, audio_queue),
+                name=f"playback-{turn.id}",
+                daemon=True,
+            ),
+            threading.Thread(
+                target=self._llm_worker,
+                args=(turn, samples, text_queue),
+                name=f"llm-{turn.id}",
+                daemon=True,
+            ),
+        ]
+        for thread in threads:
+            thread.start()
+
+    def _llm_worker(
+        self,
+        turn: _Turn,
+        samples: np.ndarray,
+        text_queue: queue.Queue[str | None],
+    ) -> None:
         try:
-            transcript = self.stt.transcribe(
-                samples, self.config.audio.sample_rate, self.language
-            ).strip()
-            self.last_transcript = transcript
+            transcript = self.stt.transcribe(samples, turn.sample_rate, turn.language).strip()
+            if turn.cancelled.is_set():
+                return
+            with self._lock:
+                if self._turn is not turn:
+                    return
+                self.last_transcript = transcript
             log.info("user: %s", transcript)
 
-            messages: list[dict[str, str]] = [{"role": "system", "content": self.persona.prompt}]
-            messages.extend(self.history)
+            messages: list[dict[str, str]] = [{"role": "system", "content": turn.persona_prompt}]
+            messages.extend(turn.history)
             messages.append({"role": "user", "content": transcript})
 
-            reply = self.llm.chat(messages).strip()
-            self.last_reply = reply
-            log.info("assistant: %s", reply)
+            chunker = StreamingChunker(TTS_CHUNK_MAX_CHARS)
+            streamed: list[str] = []
 
-            self.history.extend(
-                [
-                    {"role": "user", "content": transcript},
-                    {"role": "assistant", "content": reply},
-                ]
-            )
-            self._trim_history()
+            def on_token(token: str) -> None:
+                if turn.cancelled.is_set():
+                    return
+                streamed.append(token)
+                for chunk in chunker.feed(token):
+                    text_queue.put(chunk)
 
-            # M0: the whole reply is synthesized at once. Sentence-by-sentence
-            # TTS (first sentence triggers playback while generation continues)
-            # lands in M2.
-            self._advance(Event.FIRST_SENTENCE)
-            if self.state is State.SPEAKING:
-                output, sample_rate = self.tts.synthesize(reply, self.language)
-                self.audio.play(output, sample_rate)
-                self._advance(Event.PLAYBACK_DONE)
-        except Exception:
-            log.exception("turn failed")
+            reply = self.llm.chat(messages, on_token=on_token)
+            if turn.cancelled.is_set():
+                return
+            if not streamed and reply.strip():
+                for chunk in chunker.feed(reply):
+                    text_queue.put(chunk)
+            for chunk in chunker.flush():
+                text_queue.put(chunk)
+
+            final_reply = reply.strip() or "".join(streamed).strip()
+            with self._lock:
+                if self._turn is not turn or turn.cancelled.is_set():
+                    return
+                self.last_reply = final_reply
+                log.info("assistant: %s", final_reply)
+                self.history.extend(
+                    [
+                        {"role": "user", "content": transcript},
+                        {"role": "assistant", "content": final_reply},
+                    ]
+                )
+                self._trim_history()
+        except Exception as exc:
+            self._fail_turn(turn, exc)
+        finally:
+            text_queue.put(None)
+
+    def _synthesize_worker(
+        self,
+        turn: _Turn,
+        text_queue: queue.Queue[str | None],
+        audio_queue: queue.Queue[tuple[np.ndarray, int] | None],
+    ) -> None:
+        try:
+            while not turn.cancelled.is_set():
+                try:
+                    chunk = text_queue.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if chunk is None:
+                    break
+                if turn.cancelled.is_set():
+                    break
+                try:
+                    audio, sample_rate = self.tts.synthesize(chunk, turn.language)
+                except Exception as exc:
+                    self._fail_turn(turn, exc)
+                    break
+                if turn.cancelled.is_set():
+                    break
+                audio_queue.put((audio, sample_rate))
+        finally:
+            audio_queue.put(None)
+
+    def _playback_worker(
+        self,
+        turn: _Turn,
+        audio_queue: queue.Queue[tuple[np.ndarray, int] | None],
+    ) -> None:
+        started = False
+        try:
+            while not turn.cancelled.is_set():
+                try:
+                    item = audio_queue.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if item is None:
+                    break
+                if turn.cancelled.is_set():
+                    break
+                audio, sample_rate = item
+                if not started:
+                    started = True
+                    self._advance_for_turn(turn, Event.FIRST_SENTENCE)
+                    if turn.cancelled.is_set():
+                        break
+                try:
+                    self.audio.play(audio, sample_rate)
+                except Exception as exc:
+                    self._fail_turn(turn, exc)
+                    break
+            if not turn.cancelled.is_set():
+                if not started:
+                    self._advance_for_turn(turn, Event.FIRST_SENTENCE)
+                self._advance_for_turn(turn, Event.PLAYBACK_DONE)
+        except Exception as exc:
+            self._fail_turn(turn, exc)
+        finally:
+            self._finish_turn(turn)
+
+    def _fail_turn(self, turn: _Turn, exc: Exception) -> None:
+        with self._lock:
+            if self._turn is not turn or turn.cancelled.is_set():
+                return
+            first = not turn.failed
+            turn.failed = True
+            turn.cancelled.set()
             self.audio.stop_playback()
             self._advance(Event.FAIL)
+        if first:
+            log.error("turn failed: %s", exc)
+
+    def _finish_turn(self, turn: _Turn) -> None:
+        with self._lock:
+            if self._turn is turn:
+                self._turn = None
+                self._idle_cond.notify_all()
 
     def _trim_history(self) -> None:
         keep = max(0, self.config.limits.history_turns) * 2

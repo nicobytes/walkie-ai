@@ -154,3 +154,59 @@ def chunk_text(text: str, max_chars: int = 140) -> list[str]:
     if current:
         chunks.append(current)
     return chunks
+
+
+def pop_complete_sentences(text: str) -> tuple[list[str], str]:
+    """Split off sentences that are definitely complete, returning the tail.
+
+    Unlike :func:`split_sentences`, a trailing punctuation mark at the very end
+    of ``text`` is not treated as a sentence boundary yet: more tokens may
+    still arrive (``3.`` followed by ``14``, ``Dr.`` followed by a name). Only
+    punctuation followed by whitespace emits a sentence during streaming.
+    """
+    sentences: list[str] = []
+    start = 0
+    consumed = 0
+    for match in _CANDIDATE_BREAK.finditer(text):
+        punct = match.group(1)
+        punct_start = match.start(1)
+        end = match.end(1)
+        if end >= len(text) or not text[end].isspace():
+            continue
+        if punct.startswith("."):
+            if _is_decimal_boundary(text, punct_start):
+                continue
+            if _ends_with_abbreviation(text[start:end]):
+                continue
+        piece = " ".join(text[start:end].split())
+        if piece:
+            sentences.append(piece)
+        start = end
+        consumed = end
+    return sentences, text[consumed:].lstrip()
+
+
+class StreamingChunker:
+    """Feed LLM tokens and emit TTS chunks as soon as sentences complete."""
+
+    def __init__(self, max_chars: int = 140) -> None:
+        if max_chars <= 0:
+            raise ValueError("max_chars must be positive")
+        self.max_chars = max_chars
+        self._buffer = ""
+
+    def feed(self, token: str) -> list[str]:
+        if not token:
+            return []
+        self._buffer += token
+        complete, self._buffer = pop_complete_sentences(self._buffer)
+        if not complete:
+            return []
+        return chunk_text(" ".join(complete), self.max_chars)
+
+    def flush(self) -> list[str]:
+        tail = self._buffer
+        self._buffer = ""
+        if not tail.strip():
+            return []
+        return chunk_text(tail, self.max_chars)

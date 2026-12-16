@@ -1,3 +1,5 @@
+import threading
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -23,13 +25,16 @@ class MockParts:
     audio: NullAudio
 
 
-def _build(llm: LLMBackend | None = None) -> tuple[WalkieApp, MockParts]:
+def _build(
+    llm: LLMBackend | None = None,
+    tts: MockTTS | None = None,
+) -> tuple[WalkieApp, MockParts]:
     config = load_config(CONFIG_DIR)
     default_llm = MockBackend(reply="Hola, te escucho.")
     parts = MockParts(
         llm=default_llm,
         stt=MockSTT("hola"),
-        tts=MockTTS(),
+        tts=MockTTS() if tts is None else tts,
         audio=NullAudio(),
     )
     app = WalkieApp(
@@ -40,7 +45,7 @@ def _build(llm: LLMBackend | None = None) -> tuple[WalkieApp, MockParts]:
         audio=parts.audio,
         stt=parts.stt,
         tts=parts.tts,
-        llm=llm if llm is not None else default_llm,
+        llm=default_llm if llm is None else llm,
     )
     return app, parts
 
@@ -52,6 +57,7 @@ def test_full_turn_ends_idle_with_reply():
     assert app.state is State.LISTENING
 
     app.handle(InputEvent("ptt_release"))
+    assert app.wait_for_idle(2)
     assert app.state is State.IDLE
     assert app.last_transcript == "hola"
     assert app.last_reply == "Hola, te escucho."
@@ -72,6 +78,7 @@ def test_second_turn_sends_history():
     for _ in range(2):
         app.handle(InputEvent("ptt_press"))
         app.handle(InputEvent("ptt_release"))
+        assert app.wait_for_idle(2)
 
     messages = parts.llm.last_messages
     assert [message["role"] for message in messages] == [
@@ -88,6 +95,7 @@ def test_history_is_trimmed_to_limit():
     for _ in range(3):
         app.handle(InputEvent("ptt_press"))
         app.handle(InputEvent("ptt_release"))
+        assert app.wait_for_idle(2)
     assert len(app.history) == 2
 
 
@@ -121,6 +129,7 @@ def test_reset_clears_history():
     app, _ = _build()
     app.handle(InputEvent("ptt_press"))
     app.handle(InputEvent("ptt_release"))
+    assert app.wait_for_idle(2)
     assert app.history
 
     app.handle(InputEvent("reset"))
@@ -132,6 +141,7 @@ def test_reset_clears_history():
 def test_ptt_release_without_press_is_ignored():
     app, parts = _build()
     app.handle(InputEvent("ptt_release"))
+    assert app.wait_for_idle(2)
     assert app.state is State.IDLE
     assert parts.llm.calls == 0
 
@@ -159,6 +169,7 @@ def test_failure_enters_error_and_reset_recovers():
     app, _ = _build(llm=FailingLLM())
     app.handle(InputEvent("ptt_press"))
     app.handle(InputEvent("ptt_release"))
+    assert app.wait_for_idle(2)
     assert app.state is State.ERROR
 
     app.handle(InputEvent("reset"))
@@ -175,3 +186,94 @@ def test_snapshot_contains_panel_fields():
     assert snapshot["persona"] == "Walkie"
     assert len(snapshot["persona_hash"]) == 64
     assert snapshot["history_messages"] == 0
+
+
+def test_reply_is_chunked_by_sentence_for_tts():
+    app, parts = _build(llm=MockBackend(reply="Primera frase. Segunda frase. Tercera."))
+    app.handle(InputEvent("ptt_press"))
+    app.handle(InputEvent("ptt_release"))
+    assert app.wait_for_idle(2)
+    assert parts.tts.calls == [
+        ("Primera frase.", "es"),
+        ("Segunda frase.", "es"),
+        ("Tercera.", "es"),
+    ]
+    assert app.last_reply == "Primera frase. Segunda frase. Tercera."
+
+
+class _GateLLM:
+    name = "gate"
+
+    def __init__(self) -> None:
+        self.first_emitted = threading.Event()
+        self.release = threading.Event()
+        self.calls = 0
+
+    def load(self) -> None:
+        return None
+
+    def reset(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+    def chat(
+        self,
+        messages: Sequence[dict[str, str]],
+        on_token: Callable[[str], None] | None = None,
+    ) -> str:
+        self.calls += 1
+        if on_token is not None:
+            on_token("Hola. ")
+        self.first_emitted.set()
+        if not self.release.wait(2.0):
+            raise RuntimeError("gate timeout")
+        if on_token is not None:
+            on_token("Adiós.")
+        return "Hola. Adiós."
+
+
+def _wait_for(predicate: Callable[[], bool], timeout: float = 2.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        if time.monotonic() > deadline:
+            raise AssertionError("condition not met before timeout")
+        time.sleep(0.01)
+
+
+def test_first_sentence_is_synthesized_while_llm_streams():
+    llm = _GateLLM()
+    app, parts = _build(llm=llm)
+    app.handle(InputEvent("ptt_press"))
+    app.handle(InputEvent("ptt_release"))
+    assert llm.first_emitted.wait(2.0)
+    _wait_for(lambda: len(parts.tts.calls) >= 1)
+    _wait_for(lambda: app.state is State.SPEAKING)
+    assert parts.tts.calls == [("Hola.", "es")]
+
+    llm.release.set()
+    assert app.wait_for_idle(2)
+    assert app.state is State.IDLE
+    assert parts.tts.calls == [("Hola.", "es"), ("Adiós.", "es")]
+    assert app.last_reply == "Hola. Adiós."
+
+
+def test_barge_in_while_speaking_cancels_turn():
+    llm = _GateLLM()
+    app, parts = _build(llm=llm)
+    app.handle(InputEvent("ptt_press"))
+    app.handle(InputEvent("ptt_release"))
+    assert llm.first_emitted.wait(2.0)
+    _wait_for(lambda: app.state is State.SPEAKING)
+
+    app.handle(InputEvent("ptt_press"))
+    assert app.state is State.LISTENING
+    llm.release.set()
+    time.sleep(0.1)
+    assert app.state is State.LISTENING
+    assert app.history == []
+    assert parts.tts.calls == [("Hola.", "es")]
+
+    app.handle(InputEvent("reset"))
+    assert app.state is State.IDLE

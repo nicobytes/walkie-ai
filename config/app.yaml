@@ -7,7 +7,7 @@ languages:
     tts: es-es
     # Voices (moonshine-voice catalog): kokoro_ef_dora (default), kokoro_em_alex,
     # kokoro_em_santa, piper_es_MX-claude-high, piper_es_MX-ald-medium.
-    voice: kokoro_ef_dora
+    voice: kokoro_em_alex
     default: true
   - code: en
     stt: en
