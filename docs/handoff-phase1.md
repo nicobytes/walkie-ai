@@ -1,93 +1,141 @@
-# Handoff: Phase 0 done → Phase 1 (Pi 5 over SSH)
+# Handoff — Prototipo Mac completo, siguiente: Raspberry Pi 5 (Phase 1)
 
-_Written 2026-12-16 at the end of Phase 0. Read this first, then
-`specs/backlog.md`._
+_Actualizado 2026-12-16. Estado del repo al comprar la Raspberry Pi._
 
-## Where the project stands
+## Resumen en una línea
 
-Phase 0 (Mac only) is **complete**: E01–E04 are `done` with numbers and
-decisions in their cards. M0 boilerplate (daemon, state machine, mocks, config,
-persona build, tests) exists; no real audio/LLM backend is wired into the
-daemon yet (that is M1).
+El **prototipo funcional ya corre en Mac**: **Gemma 4 E2B** (`litert_http` vía
+`litert-lm serve`) + **Whisper small int8** (`faster-whisper`) + **Kokoro TTS**
+(voz `kokoro_em_alex`), con panel Angular Three, carcasa tipo *fidget walkie*
+en CadQuery/STEP/STL y código M4/M5 (GPIO/LED + swap de modelos) listo con
+tests simulados. Lo que falta es **medirlo y validarlo en la Pi 5 de 8 GB**
+(Phase 1) y después hardware/impresión.
 
-### Decisions taken in Phase 0
+## Estado actual (Mac)
 
-| Exp | Decision | Where |
-|---|---|---|
-| E01 | Keep `litert_http` (ADR-0002 = A). Session gains only 0.35 s avg / 0.7 s on a dialogue's first turn; `litert-lm serve` reuses the prompt prefix on later turns. | `specs/decisions/0002-sesion-vs-http.md` |
-| E02 | Persona prefill is paid once per dialogue. Mac prefill ≈ 650 tok/s. Provisional persona cap **150 tokens** until measured on the Pi. | `specs/experiments/E02-*.md` |
-| E03 | TTS chunk limit `max_chars = 140`; synthesis of chunk *i+1* must overlap playback of chunk *i* (sequential gives 505–694 ms gaps). Splitter: `walkie/audio/chunker.py`. | `specs/experiments/E03-*.md` |
-| E04 | No language auto-detect (wrong-language recognizer returns plausible text 20/20). Language is manual (LANG button, default `es`), announced by voice. STT p50 0.12 s (es) / 0.18 s (en) on Mac. | `specs/experiments/E04-*.md` |
+### Qué funciona ya
+- Daemon headless (`walkie`): máquina de estados, PTT, barge-in, streaming de
+  tokens, TTS por frases con overlap, memoria de conversación.
+- LLM: `litert_http` (activo) + `litert_session`, `onnx_genai`, `llama_cpp`
+  disponibles para experimentos (Phi-4-mini aparcado).
+- STT: **Whisper small** (`stt.backend: whisper`, `model: small`, `int8`,
+  `beam_size: 1`); Moonshine sigue disponible como alternativa.
+- TTS: Moonshine TTS con voz **`kokoro_em_alex`** (24 kHz nativo, resample solo
+  si hace falta, velocidad configurable `audio.tts_speed`).
+- Panel Angular en `http://127.0.0.1:8765`:
+  - vista 3D con **STL reales** exportados por CadQuery (carcasa fidget),
+  - LED RGB según estado/modelo, PTT iluminado al escuchar,
+  - controles: PTT mantener, dial de idioma, reiniciar charla,
+  - UI táctil rediseñada (escenario azul perforado + deck papel), responsive,
+  - API: `GET /api/health`, `GET /api/state`, `GET /api/events` (SSE),
+    `POST /api/input`.
+- Carcasa **fidget walkie** en `hardware/case/generate.py` (CadQuery):
+  - 68 × 136 × 38 mm, cuerpo amarillo, antena con punta roja, perilla naranja
+    (idioma), PTT lateral naranja, altavoz circular plateado, lente RGB,
+    botones rojo/verde/azul, panel frontal negro perforado, tapa trasera con
+    4 tornillos, abertura USB-C inferior.
+  - Exportes: `hardware/case/exports/*.step` + `assembly.stl` +
+    `print-plate.stl` (148×200 mm) + `small-parts.stl` (126×86 mm) +
+    `coupon.stl`.
+  - Nota: los `.scad` de `hardware/case/` son borrador antiguo (no coinciden
+    con el rediseño); la fuente canónica es `generate.py`.
+- Deploy/bench listo para la Pi:
+  - `scripts/download_models.sh` / `just models`: importa Gemma 4 E2B como
+    `gemma4-e2b` y pre-descarga Whisper small.
+  - `deploy/install-pi.sh`: paquetes + `uv sync --no-dev --extra voice` +
+    modelos + systemd.
+  - `docs/runbook-phase1.md`: comandos exactos para E04/E05/E01/E02/E03/E08 y
+    checklist de resultados.
+  - `scripts/bench.py`: E01/E02/E03/E08 + `--experiment E08 --e2e --wav <wav>`
+    (Whisper→Gemma→Kokoro con audio simulado, sin hardware).
+  - `scripts/exp_e04.py --backend moonshine|whisper|both`.
+- M4/M5:
+  - `walkie/hw/gpio.py`: PTT/MODEL/RESET + **encoder rotativo LANG**
+    (`gpiozero`; pines `gpio.lang`/`lang_b` = 22/24), inyectable para tests.
+  - `walkie/hw/led.py`: `GpioLed` WS2812 (`rpi_ws281x`), `NullLed`; LED por
+    estado/modelo.
+  - `walkie/manager.py`: swap stop-then-start, guard de RAM (`size_gb + 0.5 GB`),
+    aviso hablado antes de parar el modelo antiguo.
+  - Todo con tests simulados; **falta validación en hardware real (E10)**.
 
-## What Phase 1 must do (E05–E08, Pi 5 8 GB, SSH only)
+### Comandos útiles
+```bash
+just check          # 79 tests + basedpyright strict + ruff + persona
+just dev            # cad + panel-build + daemon REAL (Gemma E2B + Whisper + Kokoro)
+just dev-mock       # mismo loop con LLM/STT/TTS mock (sin sonido)
+just dev-only       # reinicia daemon real sin reconstruir CAD/panel
+just cad            # regenera STEP/STL + panel/public/models
+just panel-build    # compila Angular a panel/dist
+just models         # descarga/verifica Gemma 4 E2B + Whisper small
+just replay <wav>   # STT -> LLM streaming -> TTS con tiempos
+```
 
-Order: **E05 → E06 → (E07 only if E06 fails) → E08**. Each card has its own
-method, metrics and decision rule; follow rule 2/3 of `specs/README.md` (rule
-first, no result → no decision). Update the card **and** the `backlog.md` row
-in the same commit.
+Estado git: limpio, últimos commits:
+- `34d3163` rediseño fidget walkie (CadQuery + STL en panel + UI táctil)
+- `7517c42` refresh exports STEP
+- `9bb3c86` M4/M5 GPIO/LED + model manager
+- `4bd6bc8` E04 Whisper/Moonshine + runbook
+- `1a33ff2` deploy modelos + runbook + bench e2e
+- `634dbee` prototipo Gemma 4 E2B + Whisper small + slot único
 
-**Phase 0 numbers that are Mac-only and MUST be re-checked on the Pi** (this is
-the main reason Phase 1 matters):
+## Decisiones vigentes
 
-1. **ADR-0002 (transport).** Pi prefill is expected at ~30–45 tok/s (≈15–20×
-   slower than the Mac). Re-run the E01 comparison (`scripts/exp_e01.py`) on
-   the Pi. If session beats http by ≥ 1.5 s on the first turn, reopen the ADR
-   (adopt B or hybrid C).
-2. **Persona cap.** Measure first-turn TTFT vs persona length (≈45 / ≈150 /
-   ≈400 tokens) on the Pi, then set the final cap and enforce it in
-   `walkie/persona.py` (today it only enforces `MAX_PROMPT_CHARS = 4000`).
-3. **TTS speed.** E03's "synthesis is much faster than playback, so overlap gives
-   0 ms gap" was measured on the Mac. Re-run `scripts/exp_e03.py` on the Pi
-   (fold it into E08's end-to-end loop).
-4. **STT.** E04 used TTS-synthesized clips. Repeat with real mic recordings:
-   `scripts/exp_e04.py --dir <dir>` with `es/*.wav` and `en/*.wav` (needs the
-   audio hardware, so Phase 2 / E09 is the natural slot; latency should also
-   be re-measured on the Pi).
+| Tema | Decisión |
+|---|---|
+| Modelo por defecto | **Gemma 4 E2B** (LiteRT CPU). E2B ~1.4 GB pico y ~9 tok/s decode en Pi 5; E4B cabe (~3.1 GB) pero ~3.2 tok/s (~3× más lento), solo modo calidad opcional |
+| STT prototipo | **Whisper small int8** (multilingüe, sin listas de keyterms); medir en Pi y bajar a `base`/`tiny` si hace falta |
+| TTS | **Kokoro `kokoro_em_alex`**; alternativas Piper stock |
+| Phi-4-mini | Aparcado (E06/E07) para prototipo |
+| Voz clonada | **E13 último paso**: Piper fine-tuned; Qwen3-TTS 0.6B y VoxCPM2 descartados para Pi en tiempo real |
+| Carcasa | CadQuery → STEP/STL (compatible Onshape); E11 cupón antes de imprimir |
+| Licencia | Whisper MIT resuelve STT; **TTS `moonshine-voice` sigue siendo non-commercial** — decidir antes de distribuir |
 
-## Tooling you can reuse
+## Lo que falta (al volver con la Pi)
 
-| Script | Purpose | Notes |
-|---|---|---|
-| `scripts/exp_e01.py` | E01+E02: session vs http TTFT, persona prefill, RSS | Mac CPU. `--runs N` (run 0 discarded), `--transport`, `--personas`. Start from this for the real `scripts/bench.py` (still a `--list` skeleton). Uses port 9391 and `~/.litert-lm/models/gemma4-e2b/model.litertlm`. |
-| `scripts/exp_e03.py` | E03 chunk-size / gap benchmark | `moonshine-voice` TTS. |
-| `scripts/exp_e04.py` | E04 STT es/en + cross-language | Synthetic clips by default, `--dir` for real ones. |
-| `walkie/audio/chunker.py` + `tests/test_chunker.py` | Sentence splitter (`max_chars=140`) | Not yet wired into `walkie/app.py` (M2). |
+### 1. Compras mínimas (ver `docs/shopping-list.md`)
+- Pi 5 **8 GB**, fuente oficial 27 W USB-C, microSD A2 32–64 GB o NVMe,
+  Active Cooler. Luego (Fase 2): HAT de audio + altavoz + botones/LED +
+  batería; Fase 3: filamento/impresora o servicio de impresión.
 
-Run everything through `uv run …` (`just check` = pytest + basedpyright strict;
-also run `uv run ruff check` and `uv run ruff format --check`).
+### 2. Al llegar la Pi — Phase 1
+Seguir **`docs/runbook-phase1.md`**:
+1. Flashear Raspberry Pi OS **64-bit**, SSH, `PI_HOST=pi@... just deploy`,
+   `bash deploy/install-pi.sh` (baja Gemma + Whisper y registra systemd).
+2. **E04**: grabar clips reales (`recordings/es/*.wav`, `en/*.wav`) y correr
+   `exp_e04.py --dir recordings/ --backend both --whisper-model small`; medir
+   Whisper small vs base/Moonshine en Pi.
+3. **E05**: medir carga frío/caliente, RSS y RAM libre reales (Gemma E2B,
+   Whisper, TTS, sistema base); decidir `warm` flags y swap.
+4. **E03/E01/E02/E08**: re-medir TTS, transportes http vs session y
+   `bench.py --experiment E08 --runs 2 --json-out ...` + una pasada real de
+   PTT end-to-end (`--experiment E08 --e2e --wav ...`).
+5. Rellenar tablas en las cards + `specs/backlog.md` en el mismo commit.
+6. Validar M4/M5 en hardware: GPIO botones + encoder rotativo + LED WS2812
+   (puede requerir ajuste `rpi_ws281x`/overlay en Pi 5 → E10).
+7. E09: elegir HAT vs USB mic/amp, medir consumo/batería, BOM definitiva.
 
-## Gotchas learned
+### 3. Impresión 3D
+- Imprimir `hardware/case/exports/coupon.stl` (E11), ajustar tolerancias en
+  `generate.py` y regenerar con `just cad`.
+- Medir HAT/batería reales y ajustar dimensiones internas antes de imprimir.
+- Imprimir `print-plate.stl` + `small-parts.stl` (E12), montar y probar.
 
-- `litert-lm serve` accepts `model="<id>,<backend>[,<max_tokens>]"`, e.g.
-  `gemma4-e2b,cpu`. Pin the backend explicitly when comparing transports.
-- In-process API: `litert_lm.Engine(path, backend=litert_lm.Backend.CPU())` →
-  `engine.create_conversation(system_message=…, max_output_tokens=…)` →
-  `conversation.send_message_async(text)` yields messages whose text lives in
-  `content[*].text` (`type == "text"`). Streamed chunks ≈ tokens (a proxy).
-- Chunk counts are a token proxy and persona sizes are `chars/4` estimates;
-  use `Conversation.token_count()` if exact numbers matter.
-- **License:** `moonshine-voice` prints "non-commercial Moonshine Community
-  License" for the models it loads, while this repo is Apache-2.0. Not
-  addressed yet; decide before anything is distributed (see `NOTICE`).
-- `deploy/install-pi.sh` is a draft (no audio overlay, GPIO, or model
-  download). E05–E08 will need the model download steps added there.
-- I do not have Pi access details (hostname/user/SSH key) — they are not in the
-  repo. Ask the owner, and keep them out of the repo.
+### 4. Último paso — voz clonada (E13)
+- Grabar 30–60 min de voz, fine-tunear **Piper** en Mac/GPU, añadir backend
+  `PiperTTS`, medir RTF/RSS en Pi; reglas en
+  `specs/experiments/E13-voz-clonada-piper.md`.
 
-## Open items not tied to an experiment
+### 5. Opcionales locales / limpieza
+- Grabar audios reales para E04 y afinar voz/UX (`tts_speed`, voces Piper,
+  VAD/recorte de silencios, persona).
+- M7 panel: editar persona + rebuild, tabla bench, logs/volumen.
+- Resolver licencia TTS (migrar a Kokoro ONNX/Piper si se distribuye).
+- Actualizar/retirar los `.scad` antiguos si ya no se usan.
 
-- `walkie/persona.py` formatting was left as-is (ruff would reflow one dict
-  comprehension); unrelated to Phase 0.
-- `config/models.yaml` slot sizes/speeds are still estimates until E05/E08.
-- `justfile` `bench` recipe only lists planned benchmarks.
-
-## Repo state at handoff
-
-Nothing from Phase 0 is committed. Uncommitted:
-
-- modified: `pyproject.toml` (`reportMissingTypeStubs = false`), `specs/backlog.md`,
-  `specs/decisions/0002-sesion-vs-http.md`, `specs/experiments/E01…E04`
-- new: `scripts/exp_e01.py`, `scripts/exp_e03.py`, `scripts/exp_e04.py`,
-  `walkie/audio/chunker.py`, `tests/test_chunker.py`, `docs/handoff-phase1.md`
-
-State at handoff: 40 tests pass, ruff clean, basedpyright strict 0 errors.
+## Puntos de entrada al retomar
+- Runbook Pi: `docs/runbook-phase1.md`
+- Estado de experimentos: `specs/backlog.md`
+- Lista de compras: `docs/shopping-list.md`
+- Diseño 3D: `hardware/README.md` + `hardware/case/generate.py`
+- Config activa: `config/app.yaml` (Gemma E2B + Whisper small) y
+  `config/models.yaml` (slot único `gemma4-e2b`)
