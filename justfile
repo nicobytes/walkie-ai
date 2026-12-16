@@ -39,6 +39,10 @@ dev-mock: cad panel-build
 dev-real: cad panel-build
     {{run}} python -m walkie --dev --backend litert_http
 
+# Deep mode on Mac: Phi-4-mini via llama.cpp (GGUF in ~/.walkie-ai/models/phi4-mini/).
+dev-deep: cad panel-build
+    {{run}} python -m walkie --dev --backend llama_cpp --slot phi4-mini
+
 # Start the daemon without regenerating assets (faster restart).
 dev-only mode="litert_http":
     {{run}} python -m walkie --dev --backend {{mode}}

@@ -8,24 +8,11 @@ languages:
     # Voices (moonshine-voice catalog): kokoro_ef_dora (default), kokoro_em_alex,
     # kokoro_em_santa, piper_es_MX-claude-high, piper_es_MX-ald-medium.
     voice: kokoro_em_alex
-    # Proper nouns / foreign terms to bias STT and fix near-misses in transcripts.
-    keyterms:
-      - Big Bang
-      - Walkie
-      - Gemma
-      - Raspberry Pi
-      - Moonshine
     default: true
   - code: en
     stt: en
     tts: en-us
     voice: kokoro_af_heart
-    keyterms:
-      - Big Bang
-      - Walkie
-      - Gemma
-      - Raspberry Pi
-      - Moonshine
 
 limits:
   # Hard cap on generated answer tokens: the single biggest latency lever.

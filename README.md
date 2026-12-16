@@ -27,6 +27,7 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 just setup     # sync .venv with uv (add extra="--extra voice" for ML/audio deps)
 just check     # pytest + ruff + config/persona validation
 just dev       # real one-shot: CadQuery STL + panel + litert_http/audio/Moonshine
+just dev-deep  # deep mode on Mac: Phi-4-mini via llama.cpp (slot phi4-mini)
 just dev-mock  # same but mock LLM/STT/TTS (no sound; useful for UI only)
 just dev-only  # restart the real daemon without rebuilding CAD/panel
 ```

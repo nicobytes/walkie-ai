@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-from walkie.llm.llama_cpp import LlamaCppBackend
+from walkie.llm.llama_cpp import LlamaCppBackend, resolve_gguf
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -77,6 +77,13 @@ def test_chat_streams_from_llama_server():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def testresolve_gguf_from_directory(tmp_path: Path):
+    model_file = tmp_path / "model.gguf"
+    model_file.write_bytes(b"fake")
+    assert resolve_gguf(str(tmp_path), None).name == "model.gguf"
+    assert resolve_gguf("anything", model_file) == model_file
 
 
 def test_missing_gguf_or_server_is_reported(tmp_path: Path):

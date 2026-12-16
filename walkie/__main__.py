@@ -7,6 +7,7 @@ import logging
 import os
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import uvicorn
@@ -67,13 +68,19 @@ def _make_llm_backend(config: Config, runtime: str) -> LLMBackend:
     if runtime == "litert_session":
         return LitertSessionBackend(model=slot.model, max_tokens=max_tokens)
     if runtime == "onnx_genai":
-        return OnnxGenAiBackend(model=slot.model, max_tokens=max_tokens)
-    if runtime == "llama_cpp":
-        model_path = os.environ.get("WALKIE_LLAMA_MODEL", slot.model)
-        return LlamaCppBackend(
-            model=model_path,
-            port=config.app.llm_port,
+        return OnnxGenAiBackend(
+            model=slot.model,
             max_tokens=max_tokens,
+            temperature=config.persona.temperature,
+        )
+    if runtime == "llama_cpp":
+        model = os.environ.get("WALKIE_LLAMA_MODEL", slot.id)
+        port = int(os.environ.get("WALKIE_LLAMA_PORT", str(config.app.llm_port + 1)))
+        return LlamaCppBackend(
+            model=model,
+            port=port,
+            max_tokens=max_tokens,
+            temperature=config.persona.temperature,
         )
     raise SystemExit(f"unsupported LLM runtime {runtime!r}")
 
@@ -203,6 +210,9 @@ def main(argv: list[str] | None = None) -> int:
         help="override llm.backend; 'mock' for keyboard/tests, 'config' uses app.yaml",
     )
     parser.add_argument("--config-dir", default=None, help="directory with app/models/persona yaml")
+    parser.add_argument(
+        "--slot", default=None, help="override llm.default_model slot id (e.g. phi4-mini)"
+    )
     parser.add_argument("--no-panel", action="store_true", help="do not start the LAN panel")
     parser.add_argument("--port", type=int, default=None, help="override panel HTTP port")
     args = parser.parse_args(argv)
@@ -214,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     config = load_config(_config_dir(args.config_dir))
+    if args.slot is not None:
+        config.models.get(args.slot)
+        config = replace(config, app=replace(config.app, default_model=args.slot))
     app = build_app(config, args.backend)
 
     panel_on = config.app.panel.enabled and not args.prod and not args.no_panel

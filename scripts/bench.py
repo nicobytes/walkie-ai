@@ -104,8 +104,9 @@ def make_backend(config: Config, runtime: str, slot: ModelSlot) -> LLMBackend:
     if runtime == "onnx_genai":
         return OnnxGenAiBackend(model=slot.model, max_tokens=max_tokens)
     if runtime == "llama_cpp":
-        model_path = os.environ.get("WALKIE_LLAMA_MODEL", slot.model)
-        return LlamaCppBackend(model=model_path, port=config.app.llm_port, max_tokens=max_tokens)
+        model = os.environ.get("WALKIE_LLAMA_MODEL", slot.id)
+        port = int(os.environ.get("WALKIE_LLAMA_PORT", str(config.app.llm_port + 1)))
+        return LlamaCppBackend(model=model, port=port, max_tokens=max_tokens)
     raise ValueError(f"unknown runtime {runtime!r}")
 
 

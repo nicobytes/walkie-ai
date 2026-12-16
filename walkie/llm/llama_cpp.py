@@ -21,6 +21,20 @@ from walkie.llm.http_common import messages_list, stream_chat
 log = logging.getLogger(__name__)
 
 
+def resolve_gguf(model: str, model_path: Path | None) -> Path:
+    if model_path is not None:
+        return model_path.expanduser()
+    raw = Path(model).expanduser()
+    if raw.is_file():
+        return raw
+    for directory in (Path.home() / ".walkie-ai" / "models" / model, raw):
+        if directory.is_dir():
+            files = sorted(directory.glob("*.gguf"))
+            if files:
+                return files[0]
+    return raw
+
+
 class LlamaCppBackend:
     name = "llama_cpp"
 
@@ -30,7 +44,7 @@ class LlamaCppBackend:
         *,
         model_path: Path | None = None,
         host: str = "127.0.0.1",
-        port: int = 9391,
+        port: int = 9392,
         threads: int = 4,
         max_tokens: int = 150,
         temperature: float = 0.7,
@@ -40,7 +54,7 @@ class LlamaCppBackend:
         startup_timeout_s: float = 180.0,
     ) -> None:
         self.model = model
-        self.model_path = model_path if model_path is not None else Path(model).expanduser()
+        self.model_path = resolve_gguf(model, model_path)
         self.host = host
         self.port = port
         self.threads = threads
