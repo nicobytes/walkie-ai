@@ -62,7 +62,7 @@ just openscad     # open legacy OpenSCAD mirror in OpenSCAD (macOS)
 ```
 config/      app.yaml (languages, limits, pins) · models.yaml (slots) · persona.yaml
 walkie/      daemon: states, app, config, persona, hw/, audio/, llm/, api/
-specs/       objective, constraints, decisions (ADRs), 12 experiment cards, backlog
+specs/       objective, constraints, decisions (ADRs), 13 experiment cards, backlog
 tests/       L0 unit tests (no network, no models, no hardware)
 scripts/     build_persona, bench, replay, exp_e01/e03/e04, deploy_pi
 deploy/      systemd unit + Pi bootstrap draft

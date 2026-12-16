@@ -17,6 +17,7 @@ to run the experiment.
 | [E10](experiments/E10-botones-led-gpio.md) | 4 buttons + RGB LED on GPIO | 2 | Pi 5 + buttons/LED | final pin map | pending |
 | [E11](experiments/E11-cupon-pruebas-3d.md) | 3D test coupon: button/grille/fit | 3 | 3D printer | case tolerances | pending |
 | [E12](experiments/E12-carcasa-montaje.md) | Full case print + assembly | 3 | Printer + all HW | final milestone | pending |
+| [E13](experiments/E13-voz-clonada-piper.md) | Cloned voice on Pi: fine-tuned Piper (last step) | last | Mac/GPU train + Pi 5 + voice dataset | optional cloned voice | pending |
 
 ## Phases
 
