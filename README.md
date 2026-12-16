@@ -21,7 +21,7 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 ## Quickstart (laptop, mock mode)
 
 ```bash
-just setup     # create .venv and install deps
+just setup     # sync .venv with uv (add extra="--extra voice" for ML/audio deps)
 just check     # pytest + ruff + config/persona validation
 just dev       # daemon + panel API on http://127.0.0.1:8765
 ```

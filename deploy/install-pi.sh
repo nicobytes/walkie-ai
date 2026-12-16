@@ -11,13 +11,17 @@ PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 CURRENT_USER="$(whoami)"
 CURRENT_UID="$(id -u)"
 
-echo "[1/4] installing OS packages"
+echo "[1/4] installing OS packages and uv"
 sudo apt-get update
-sudo apt-get install -y python3-venv python3-pip alsa-utils
+sudo apt-get install -y curl alsa-utils
+if ! command -v uv >/dev/null 2>&1; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    export PATH="$HOME/.local/bin:$PATH"
+fi
 
-echo "[2/4] creating virtualenv"
-python3 -m venv "${PROJECT_DIR}/.venv"
-"${PROJECT_DIR}/.venv/bin/pip" install -q -r "${PROJECT_DIR}/requirements.txt"
+echo "[2/4] syncing virtualenv with uv"
+cd "${PROJECT_DIR}"
+uv sync --no-dev --extra voice
 
 echo "[3/4] registering systemd unit"
 sed -e "s|{{USER}}|${CURRENT_USER}|g" \
