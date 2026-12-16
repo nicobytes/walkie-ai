@@ -7,49 +7,17 @@ sends the full message history on every turn.
 
 from __future__ import annotations
 
-import json
 import logging
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import cast
+
+from walkie.llm.http_common import messages_list, stream_chat
 
 log = logging.getLogger(__name__)
-
-
-def _sse_pieces(lines: Iterable[bytes]) -> Iterator[str]:
-    for raw in lines:
-        line = raw.decode("utf-8", errors="replace").strip()
-        if not line.startswith("data:"):
-            continue
-        payload = line[5:].strip()
-        if payload == "[DONE]":
-            return
-        try:
-            parsed: object = json.loads(payload)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(parsed, dict):
-            continue
-        data = cast(dict[object, object], parsed)
-        choices_obj = data.get("choices")
-        if not isinstance(choices_obj, list):
-            continue
-        choices = cast(list[object], choices_obj)
-        if not choices or not isinstance(choices[0], dict):
-            continue
-        first = cast(dict[object, object], choices[0])
-        delta_obj = first.get("delta")
-        if not isinstance(delta_obj, dict):
-            continue
-        delta = cast(dict[object, object], delta_obj)
-        content = delta.get("content")
-        if isinstance(content, str) and content:
-            yield content
 
 
 class LitertHttpBackend:
@@ -144,30 +112,20 @@ class LitertHttpBackend:
     ) -> str:
         if not self._loaded:
             self.load()
-        body = json.dumps(
-            {
-                "model": self.model_spec,
-                "messages": list(messages),
-                "stream": True,
-                "max_tokens": self.max_tokens,
-                "temperature": self.temperature,
-            }
-        ).encode("utf-8")
-        request = urllib.request.Request(
-            f"{self.base_url}/v1/chat/completions",
-            data=body,
-            headers={"Content-Type": "application/json"},
+        payload: dict[str, object] = {
+            "model": self.model_spec,
+            "messages": messages_list(messages),
+            "stream": True,
+            "max_tokens": self.max_tokens,
+            "temperature": self.temperature,
+        }
+        return stream_chat(
+            self.base_url,
+            payload,
+            timeout_s=self.timeout_s,
+            on_token=on_token,
+            label="litert-lm",
         )
-        parts: list[str] = []
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as resp:
-                for piece in _sse_pieces(resp):
-                    parts.append(piece)
-                    if on_token is not None:
-                        on_token(piece)
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f"litert-lm request failed: {exc}") from exc
-        return "".join(parts)
 
     def close(self) -> None:
         proc = self._proc

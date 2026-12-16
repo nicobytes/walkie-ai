@@ -14,11 +14,12 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 - **English + Spanish** voice conversation, half-duplex.
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
-> **Status: M0 + M1 + M2 done (Mac); Phase 1 (Pi) pending — see
-> [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Real `litert_http` LLM,
+> **Status: M0–M3 done (Mac; ONNX/llama.cpp backends pending validation on Pi);
+> Phase 1 (Pi) pending — see [`docs/handoff-phase1.md`](docs/handoff-phase1.md).**
+> `litert_http`/`litert_session`/`onnx_genai`/`llama_cpp` LLM backends,
 > `sounddevice` audio, Moonshine STT/TTS (selectable voice), sentence-streaming
-> TTS with overlap/barge-in, Angular LAN panel, replay script and mock mode
-> exist.
+> TTS with overlap/barge-in, Angular LAN panel, replay script, working `bench.py`
+> and mock mode exist.
 
 ## Quickstart (laptop, mock mode)
 

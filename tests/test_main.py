@@ -7,7 +7,10 @@ from walkie.__main__ import build_app
 from walkie.audio.device import DeviceAudio
 from walkie.config import load_config
 from walkie.llm.litert_http import LitertHttpBackend
+from walkie.llm.litert_session import LitertSessionBackend
+from walkie.llm.llama_cpp import LlamaCppBackend
 from walkie.llm.mock import MockBackend
+from walkie.llm.onnx_genai import OnnxGenAiBackend
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
@@ -44,3 +47,10 @@ def test_build_app_config_uses_app_yaml():
     config = load_config(CONFIG_DIR)
     app = build_app(config, "config")
     assert isinstance(app.llm, LitertHttpBackend)
+
+
+def test_build_app_wires_other_real_runtimes():
+    config = load_config(CONFIG_DIR)
+    assert isinstance(build_app(config, "litert_session").llm, LitertSessionBackend)
+    assert isinstance(build_app(config, "onnx_genai").llm, OnnxGenAiBackend)
+    assert isinstance(build_app(config, "llama_cpp").llm, LlamaCppBackend)

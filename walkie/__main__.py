@@ -23,9 +23,14 @@ from walkie.config import Config, load_config
 from walkie.hw.keyboard import KeyboardInput
 from walkie.llm.backend import LLMBackend
 from walkie.llm.litert_http import LitertHttpBackend
+from walkie.llm.litert_session import LitertSessionBackend
+from walkie.llm.llama_cpp import LlamaCppBackend
 from walkie.llm.mock import MockBackend
+from walkie.llm.onnx_genai import OnnxGenAiBackend
 
 log = logging.getLogger("walkie")
+
+REAL_LLM_BACKENDS = ("litert_http", "litert_session", "onnx_genai", "llama_cpp")
 
 
 def _repo_root() -> Path:
@@ -49,25 +54,37 @@ def _env_device(name: str) -> int | str | None:
     return int(raw) if raw.isdigit() else raw
 
 
-def _build_real_app(config: Config) -> WalkieApp:
+def _make_llm_backend(config: Config, runtime: str) -> LLMBackend:
+    slot = config.models.get(config.app.default_model)
+    max_tokens = config.app.limits.max_answer_tokens
+    if runtime == "litert_http":
+        return LitertHttpBackend(
+            model=slot.model,
+            port=config.app.llm_port,
+            max_tokens=max_tokens,
+        )
+    if runtime == "litert_session":
+        return LitertSessionBackend(model=slot.model, max_tokens=max_tokens)
+    if runtime == "onnx_genai":
+        return OnnxGenAiBackend(model=slot.model, max_tokens=max_tokens)
+    if runtime == "llama_cpp":
+        model_path = os.environ.get("WALKIE_LLAMA_MODEL", slot.model)
+        return LlamaCppBackend(
+            model=model_path,
+            port=config.app.llm_port,
+            max_tokens=max_tokens,
+        )
+    raise SystemExit(f"unsupported LLM runtime {runtime!r}")
+
+
+def _build_real_app(config: Config, runtime: str = "litert_http") -> WalkieApp:
     if config.app.input.backend != "keyboard":
         raise SystemExit(
             f"input backend {config.app.input.backend!r} is not implemented yet (M1/M4); "
             "use 'keyboard' meanwhile"
         )
 
-    slot = config.models.get(config.app.default_model)
-    if slot.runtime != "litert_http":
-        raise SystemExit(
-            f"slot {slot.id!r} uses runtime {slot.runtime!r}; M1 only implements "
-            "litert_http (session/onnx backends land in M3)"
-        )
-
-    llm: LLMBackend = LitertHttpBackend(
-        model=slot.model,
-        port=config.app.llm_port,
-        max_tokens=config.app.limits.max_answer_tokens,
-    )
+    llm = _make_llm_backend(config, runtime)
 
     audio: AudioIO
     if config.app.audio.backend == "device":
@@ -104,17 +121,17 @@ def _build_real_app(config: Config) -> WalkieApp:
 def build_app(config: Config, backend: str | None) -> WalkieApp:
     """Wire the application from config and the ``--backend`` override.
 
-    ``--backend mock`` forces the fully mocked dev loop; ``litert_http`` wires
-    the real model, Moonshine STT/TTS and the audio device configured in
-    ``app.yaml``. Other runtimes land in M3/M5.
+    ``--backend mock`` forces the fully mocked dev loop; one of the real
+    runtimes wires that LLM backend, Moonshine STT/TTS and the audio device
+    configured in ``app.yaml``.
     """
     requested = config.app.llm_backend if backend in (None, "config") else backend
-    if requested == "litert_http":
-        return _build_real_app(config)
+    if requested in REAL_LLM_BACKENDS:
+        return _build_real_app(config, requested)
     if requested != "mock":
         raise SystemExit(
-            f"LLM backend {requested!r} is not implemented yet: use 'mock' or "
-            "'litert_http' (session/onnx backends land in M3)"
+            f"LLM backend {requested!r} is not supported: use 'mock', 'config' or one "
+            f"of {sorted(REAL_LLM_BACKENDS)}"
         )
 
     if config.app.input.backend != "keyboard":
@@ -177,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--prod", action="store_true", help="appliance mode (panel off)")
     parser.add_argument(
         "--backend",
-        choices=["mock", "litert_http", "config"],
+        choices=["mock", "config", *REAL_LLM_BACKENDS],
         default=None,
         help="override llm.backend; 'mock' for keyboard/tests, 'config' uses app.yaml",
     )

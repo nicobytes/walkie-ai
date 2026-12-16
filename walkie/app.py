@@ -256,6 +256,7 @@ class WalkieApp:
                 self._advance(Event.CANCEL)
             self.history.clear()
             self._clear_last()
+        self.llm.reset()
         log.info("conversation reset")
 
     # -------------------------------------------------------------------- turn

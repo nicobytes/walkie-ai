@@ -36,9 +36,13 @@ dev-real:
 build:
     {{run}} python scripts/build_persona.py
 
-# List planned benchmarks (E01-E03, E08). Full harness lands in M3.
+# List planned benchmarks (E01-E03, E08).
 bench:
     {{run}} python scripts/bench.py --list
+
+# Run a bench experiment, e.g. `just bench-run E01` or `just bench-run E08`.
+bench-run exp="E01" *args:
+    {{run}} python scripts/bench.py --experiment {{exp}} {{args}}
 
 # Build the Angular LAN panel (static files served by the daemon).
 panel-build:

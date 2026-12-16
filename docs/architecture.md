@@ -51,10 +51,13 @@ Every external dependency is a `Protocol` in its own module:
 | TTS | moonshine-voice (M1/M2) | `audio/tts.py::MockTTS` |
 | LLM | LiteRT-LM / ONNX GenAI (M1/M3) | `llm/mock.py::MockBackend` |
 
-M1 wires the real Mac/Pi backends: `litert_http` (LLM), `audio/device.py`
-(sounddevice), `audio/stt.py::MoonshineSTT` and `audio/tts.py::MoonshineTTS`.
-`walkie/__main__.py::build_app` raises a clear error when a config requests a
-backend that is not implemented yet (web input, gpio, session/onnx runtimes).
+Real backends: `litert_http` and `litert_session` (LiteRT-LM),
+`onnx_genai` (ONNX Runtime GenAI) and `llama_cpp` (llama-server HTTP) for the
+LLM; `audio/device.py` (sounddevice), `audio/stt.py::MoonshineSTT` and
+`audio/tts.py::MoonshineTTS` for audio. `walkie/__main__.py::build_app` wires
+them from config / `--backend`; ONNX and llama.cpp still need their models and
+runtimes installed (E06/E07 on the Pi). Input backends `web` and `gpio` remain
+for M4/M7.
 
 ## Test levels
 
