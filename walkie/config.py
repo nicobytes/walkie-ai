@@ -31,6 +31,7 @@ class LanguageConfig:
     tts: str
     default: bool = False
     voice: str | None = None
+    keyterms: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -165,6 +166,17 @@ def load_app(path: Path) -> AppConfig:
         seen_codes.add(code)
         raw_voice = raw.get("voice")
         voice = str(raw_voice).strip() if raw_voice not in (None, "") else None
+        raw_keyterms = raw.get("keyterms", [])
+        if not isinstance(raw_keyterms, list):
+            raise ConfigError(f"{where}: keyterms must be a list of strings")
+        keyterms: list[str] = []
+        for item in cast(list[object], raw_keyterms):
+            if not isinstance(item, str) or not item.strip():
+                raise ConfigError(f"{where}: each keyterm must be a non-empty string")
+            term = item.strip()
+            if "," in term:
+                raise ConfigError(f"{where}: keyterm {term!r} must not contain a comma")
+            keyterms.append(term)
         languages.append(
             LanguageConfig(
                 code=code,
@@ -172,6 +184,7 @@ def load_app(path: Path) -> AppConfig:
                 tts=str(_require(raw, "tts", where)),
                 default=bool(raw.get("default", False)),
                 voice=voice,
+                keyterms=tuple(keyterms),
             )
         )
     default_language = next((lang.code for lang in languages if lang.default), languages[0].code)

@@ -312,6 +312,9 @@ class WalkieApp:
                 if self._turn is not turn:
                     return
                 self.last_transcript = transcript
+            if not transcript:
+                log.warning("empty transcript; skipping turn")
+                return
             log.info("user: %s", transcript)
 
             messages: list[dict[str, str]] = [{"role": "system", "content": turn.persona_prompt}]

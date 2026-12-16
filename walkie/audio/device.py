@@ -32,6 +32,7 @@ class DeviceAudio:
         self._stream: Any = None
         self._chunks: list[np.ndarray] = []
         self._lock = threading.Lock()
+        self._playing = threading.Event()
 
     def _sd(self) -> Any:
         import sounddevice as sd
@@ -83,7 +84,12 @@ class DeviceAudio:
         if audio.size == 0:
             return
         sd = self._sd()
-        sd.play(audio, samplerate=sample_rate, device=self._output_device, blocking=True)
+        self._playing.set()
+        try:
+            sd.play(audio, samplerate=sample_rate, device=self._output_device, blocking=True)
+        finally:
+            self._playing.clear()
 
     def stop_playback(self) -> None:
-        self._sd().stop()
+        if self._playing.is_set():
+            self._sd().stop()

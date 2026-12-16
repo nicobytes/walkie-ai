@@ -7,7 +7,7 @@ import numpy as np
 
 from walkie.audio.device import DeviceAudio
 from walkie.audio.resample import resample_audio
-from walkie.audio.stt import MoonshineSTT
+from walkie.audio.stt import MoonshineSTT, correct_keyterms
 from walkie.audio.tts import MoonshineTTS
 
 
@@ -61,6 +61,10 @@ def test_moonshine_tts_uses_voice_ids_and_native_rate():
 class _FakeRecognizer:
     def __init__(self) -> None:
         self.calls: list[tuple[int, int]] = []
+        self.keyterms: list[str] = []
+
+    def set_keyterms(self, terms: list[str]) -> None:
+        self.keyterms = terms
 
     def transcribe_without_streaming(self, samples: np.ndarray, sample_rate: int) -> Any:
         self.calls.append((int(samples.size), int(sample_rate)))
@@ -69,7 +73,7 @@ class _FakeRecognizer:
         )
 
 
-def test_moonshine_stt_resamples_and_joins_lines():
+def test_moonshine_stt_resamples_joins_lines_and_sets_keyterms():
     langs: list[str] = []
     recognizer = _FakeRecognizer()
 
@@ -77,8 +81,13 @@ def test_moonshine_stt_resamples_and_joins_lines():
         langs.append(language)
         return recognizer
 
-    stt = MoonshineSTT(languages=("es",), recognizer_factory=factory)
+    stt = MoonshineSTT(
+        languages=("es",),
+        keyterms={"es": ["Big Bang", "Walkie"]},
+        recognizer_factory=factory,
+    )
     stt.load()
+    assert recognizer.keyterms == ["Big Bang", "Walkie"]
     text = stt.transcribe(np.zeros(8000, dtype=np.float32), 16000, "es")
     assert langs == ["es"]
     assert text == "hola mundo"
@@ -86,6 +95,17 @@ def test_moonshine_stt_resamples_and_joins_lines():
 
     stt.transcribe(np.zeros(4000, dtype=np.float32), 8000, "es")
     assert recognizer.calls[-1] == (8000, 16000)
+
+
+def test_correct_keyterms_fixes_near_misses() -> None:
+    terms = ["Big Bang", "Raspberry Pi"]
+    assert correct_keyterms("el big band del universo", terms) == "el Big Bang del universo"
+    assert correct_keyterms("la big ban y el big bang", terms) == "la Big Bang y el Big Bang"
+    assert correct_keyterms("un big band cualquiera", []) == "un big band cualquiera"
+    assert (
+        correct_keyterms("uso una raspberry pi para todo", terms)
+        == "uso una Raspberry Pi para todo"
+    )
 
 
 def test_device_audio_no_stream_returns_empty_and_empty_play_is_noop():

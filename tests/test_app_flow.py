@@ -28,12 +28,13 @@ class MockParts:
 def _build(
     llm: LLMBackend | None = None,
     tts: MockTTS | None = None,
+    stt: MockSTT | None = None,
 ) -> tuple[WalkieApp, MockParts]:
     config = load_config(CONFIG_DIR)
     default_llm = MockBackend(reply="Hola, te escucho.")
     parts = MockParts(
         llm=default_llm,
-        stt=MockSTT("hola"),
+        stt=MockSTT("hola") if stt is None else stt,
         tts=MockTTS() if tts is None else tts,
         audio=NullAudio(),
     )
@@ -175,6 +176,17 @@ def test_failure_enters_error_and_reset_recovers():
     app.handle(InputEvent("reset"))
     assert app.state is State.IDLE
     assert app.history == []
+
+
+def test_empty_transcript_skips_llm_and_returns_idle():
+    app, parts = _build(stt=MockSTT("   "))
+    app.handle(InputEvent("ptt_press"))
+    app.handle(InputEvent("ptt_release"))
+    assert app.wait_for_idle(2)
+    assert app.state is State.IDLE
+    assert parts.llm.calls == 0
+    assert app.history == []
+    assert parts.tts.calls == []
 
 
 def test_snapshot_contains_panel_fields():

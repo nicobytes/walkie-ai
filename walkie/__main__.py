@@ -62,6 +62,7 @@ def _make_llm_backend(config: Config, runtime: str) -> LLMBackend:
             model=slot.model,
             port=config.app.llm_port,
             max_tokens=max_tokens,
+            temperature=config.persona.temperature,
         )
     if runtime == "litert_session":
         return LitertSessionBackend(model=slot.model, max_tokens=max_tokens)
@@ -98,7 +99,10 @@ def _build_real_app(config: Config, runtime: str = "litert_http") -> WalkieApp:
     else:
         raise SystemExit(f"audio backend {config.app.audio.backend!r} is not implemented (M1)")
 
-    stt: STTBackend = MoonshineSTT(languages=tuple(lang.stt for lang in config.app.languages))
+    stt: STTBackend = MoonshineSTT(
+        languages=tuple(lang.stt for lang in config.app.languages),
+        keyterms={lang.code: lang.keyterms for lang in config.app.languages},
+    )
     tts: TTSBackend = MoonshineTTS(
         voices={lang.code: lang.tts for lang in config.app.languages},
         voice_ids={lang.code: lang.voice for lang in config.app.languages if lang.voice},

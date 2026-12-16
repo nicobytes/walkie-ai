@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import difflib
 import logging
-from collections.abc import Callable, Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
 import numpy as np
@@ -38,6 +40,33 @@ class MockSTT:
         return self.text
 
 
+def correct_keyterms(text: str, keyterms: Sequence[str]) -> str:
+    """Fix near-misses of configured proper nouns in a transcript."""
+    if not text or not keyterms:
+        return text
+    tokens = text.split()
+    for term in keyterms:
+        term_words = term.split()
+        width = len(term_words)
+        if width == 0:
+            continue
+        index = 0
+        while index + width <= len(tokens):
+            window = tokens[index : index + width]
+            cleaned = " ".join(word.strip(".,;:!?¿¡\"'()[]{}") for word in window)
+            similarity = difflib.SequenceMatcher(None, cleaned.lower(), term.lower()).ratio()
+            if cleaned.lower() == term.lower() or similarity >= 0.82:
+                original = window[0]
+                prefix = original[: len(original) - len(original.lstrip("¿¡\"'("))]
+                last = window[-1]
+                suffix = last[len(last.rstrip(".,;:!?\"')]")) :]
+                tokens[index : index + width] = [f"{prefix}{term}{suffix}"]
+                index += 1
+            else:
+                index += 1
+    return " ".join(tokens)
+
+
 class MoonshineSTT:
     """Moonshine Voice transcriber, one recognizer per language.
 
@@ -51,9 +80,11 @@ class MoonshineSTT:
         self,
         languages: Sequence[str] = ("es", "en"),
         *,
+        keyterms: Mapping[str, Sequence[str]] | None = None,
         recognizer_factory: Callable[[str], Any] | None = None,
     ) -> None:
         self._languages = tuple(languages)
+        self._keyterms = {lang: tuple(terms) for lang, terms in (keyterms or {}).items()}
         self._recognizer_factory = recognizer_factory
         self._recognizers: dict[str, Any] = {}
 
@@ -63,13 +94,23 @@ class MoonshineSTT:
 
     def _create_recognizer(self, language: str) -> Any:
         if self._recognizer_factory is not None:
-            return self._recognizer_factory(language)
-        from moonshine_voice import Transcriber, get_model_for_language
+            recognizer: Any = self._recognizer_factory(language)
+        else:
+            from moonshine_voice import Transcriber, get_model_for_language
 
-        model_path, model_arch = get_model_for_language(language)
-        recognizer: Any = Transcriber(model_path=model_path, model_arch=model_arch)
-        # Warm up ONNX Runtime once so the first real utterance is not penalised.
-        recognizer.transcribe_without_streaming(np.zeros(8000, dtype=np.float32), STT_SAMPLE_RATE)
+            model_path, model_arch = get_model_for_language(language)
+            recognizer = Transcriber(model_path=model_path, model_arch=model_arch)
+            # Warm up ONNX Runtime once so the first real utterance is not penalised.
+            recognizer.transcribe_without_streaming(
+                np.zeros(8000, dtype=np.float32), STT_SAMPLE_RATE
+            )
+        terms = list(self._keyterms.get(language, ()))
+        setter: Any = getattr(recognizer, "set_keyterms", None)
+        if terms and callable(setter):
+            try:
+                setter(terms)
+            except Exception as exc:
+                log.warning("could not apply STT keyterms for %s: %s", language, exc)
         return recognizer
 
     def _recognizer(self, language: str) -> Any:
@@ -83,4 +124,6 @@ class MoonshineSTT:
         recognizer = self._recognizer(language)
         transcript: Any = recognizer.transcribe_without_streaming(audio, STT_SAMPLE_RATE)
         lines: Any = transcript.lines
-        return " ".join(str(line.text).strip() for line in lines).strip()
+        text = " ".join(str(line.text).strip() for line in lines).strip()
+        text = re.sub(r"\s+", " ", text)
+        return correct_keyterms(text, self._keyterms.get(language, ()))

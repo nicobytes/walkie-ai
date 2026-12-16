@@ -35,6 +35,7 @@ def test_real_config_loads():
     assert config.app.gpio.ptt == 17
     assert config.app.panel.port == 8765
     assert config.app.languages[0].voice == "kokoro_em_alex"
+    assert "Big Bang" in config.app.languages[0].keyterms
     assert config.app.audio.tts_speed == 1.0
 
 
