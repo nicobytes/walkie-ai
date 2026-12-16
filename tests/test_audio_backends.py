@@ -24,31 +24,38 @@ def test_resample_changes_length_and_keeps_float32():
 class _FakeTTSEngine:
     def __init__(self) -> None:
         self.texts: list[str] = []
+        self.speeds: list[float] = []
 
-    def synthesize(self, text: str) -> tuple[list[float], int]:
+    def synthesize(self, text: str, *, speed: float = 1.0) -> tuple[list[float], int]:
         self.texts.append(text)
+        self.speeds.append(speed)
         return [0.0] * 24000, 24000
 
 
-def test_moonshine_tts_maps_voice_and_resamples():
-    voices: list[str] = []
+def test_moonshine_tts_uses_voice_ids_and_native_rate():
+    calls: list[tuple[str, str | None]] = []
     engine = _FakeTTSEngine()
 
-    def factory(voice: str) -> Any:
-        voices.append(voice)
+    def factory(language_tag: str, voice_id: str | None) -> Any:
+        calls.append((language_tag, voice_id))
         return engine
 
     tts = MoonshineTTS(
         voices={"es": "es-es", "en": "en-us"},
-        sample_rate=16000,
+        voice_ids={"es": "kokoro_em_alex"},
+        speed=0.95,
         engine_factory=factory,
     )
-    audio = tts.synthesize("Hola", "es")
-    assert voices == ["es-es"]
+    audio, sample_rate = tts.synthesize("Hola", "es")
+    assert calls == [("es-es", "kokoro_em_alex")]
     assert engine.texts == ["Hola"]
+    assert engine.speeds == [0.95]
+    assert sample_rate == 24000
     assert audio.dtype == np.float32
-    assert audio.size == 16000
-    assert tts.synthesize("", "es").size == 0
+    assert audio.size == 24000
+    empty, empty_sr = tts.synthesize("", "es")
+    assert empty.size == 0
+    assert empty_sr == 16000
 
 
 class _FakeRecognizer:

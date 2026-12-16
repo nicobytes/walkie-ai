@@ -34,6 +34,8 @@ def test_real_config_loads():
     assert config.persona.id == "walkie-companion"
     assert config.app.gpio.ptt == 17
     assert config.app.panel.port == 8765
+    assert config.app.languages[0].voice == "kokoro_ef_dora"
+    assert config.app.audio.tts_speed == 1.0
 
 
 def test_unknown_default_model_is_rejected(tmp_path: Path) -> None:

@@ -84,7 +84,9 @@ def _build_real_app(config: Config) -> WalkieApp:
     stt: STTBackend = MoonshineSTT(languages=tuple(lang.stt for lang in config.app.languages))
     tts: TTSBackend = MoonshineTTS(
         voices={lang.code: lang.tts for lang in config.app.languages},
+        voice_ids={lang.code: lang.voice for lang in config.app.languages if lang.voice},
         sample_rate=config.app.audio.sample_rate,
+        speed=config.app.audio.tts_speed,
     )
 
     return WalkieApp(

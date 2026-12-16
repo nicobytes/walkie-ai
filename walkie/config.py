@@ -30,6 +30,7 @@ class LanguageConfig:
     stt: str
     tts: str
     default: bool = False
+    voice: str | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class Limits:
 class AudioConfig:
     backend: str = "null"
     sample_rate: int = 16000
+    tts_speed: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -161,12 +163,15 @@ def load_app(path: Path) -> AppConfig:
         if code in seen_codes:
             raise ConfigError(f"{path}: duplicate language {code!r}")
         seen_codes.add(code)
+        raw_voice = raw.get("voice")
+        voice = str(raw_voice).strip() if raw_voice not in (None, "") else None
         languages.append(
             LanguageConfig(
                 code=code,
                 stt=str(_require(raw, "stt", where)),
                 tts=str(_require(raw, "tts", where)),
                 default=bool(raw.get("default", False)),
+                voice=voice,
             )
         )
     default_language = next((lang.code for lang in languages if lang.default), languages[0].code)
@@ -189,6 +194,7 @@ def load_app(path: Path) -> AppConfig:
     audio = AudioConfig(
         backend="null" if raw_audio_backend is None else str(raw_audio_backend),
         sample_rate=int(raw_audio.get("sample_rate", 16000)),
+        tts_speed=float(raw_audio.get("tts_speed", 1.0)),
     )
     if audio.backend not in VALID_AUDIO_BACKENDS:
         raise ConfigError(
@@ -196,6 +202,8 @@ def load_app(path: Path) -> AppConfig:
         )
     if audio.sample_rate <= 0:
         raise ConfigError(f"{path}: audio.sample_rate must be positive")
+    if not 0.5 <= audio.tts_speed <= 2.0:
+        raise ConfigError(f"{path}: audio.tts_speed must be between 0.5 and 2.0")
 
     raw_input = _mapping(data, "input")
     input_config = InputConfig(backend=str(raw_input.get("backend", "keyboard")))

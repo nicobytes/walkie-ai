@@ -225,8 +225,8 @@ class WalkieApp:
             # lands in M2.
             self._advance(Event.FIRST_SENTENCE)
             if self.state is State.SPEAKING:
-                output = self.tts.synthesize(reply, self.language)
-                self.audio.play(output, self.config.audio.sample_rate)
+                output, sample_rate = self.tts.synthesize(reply, self.language)
+                self.audio.play(output, sample_rate)
                 self._advance(Event.PLAYBACK_DONE)
         except Exception:
             log.exception("turn failed")

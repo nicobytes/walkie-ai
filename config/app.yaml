@@ -5,10 +5,14 @@ languages:
   - code: es
     stt: es
     tts: es-es
+    # Voices (moonshine-voice catalog): kokoro_ef_dora (default), kokoro_em_alex,
+    # kokoro_em_santa, piper_es_MX-claude-high, piper_es_MX-ald-medium.
+    voice: kokoro_ef_dora
     default: true
   - code: en
     stt: en
     tts: en-us
+    voice: kokoro_af_heart
 
 limits:
   # Hard cap on generated answer tokens: the single biggest latency lever.
@@ -21,6 +25,8 @@ limits:
 audio:
   backend: "device"      # null | device
   sample_rate: 16000     # Moonshine STT expects 16 kHz mono
+  # TTS playback speed (0.5–2.0); lower values often sound less rushed/natural.
+  tts_speed: 1.0
 
 input:
   backend: keyboard      # keyboard (dev) | web (panel button) | gpio (Pi)
