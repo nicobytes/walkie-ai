@@ -71,6 +71,10 @@ panel-dev:
 cad:
     uv run --with cadquery python hardware/case/generate.py
 
+# Download/prepare prototype models (Gemma 4 E2B + Whisper).
+models:
+    bash scripts/download_models.sh
+
 # Open the legacy OpenSCAD mirror in OpenSCAD (macOS); CadQuery is canonical.
 openscad:
     @echo "open hardware/case/case.scad or hardware/case/coupon.scad in OpenSCAD"

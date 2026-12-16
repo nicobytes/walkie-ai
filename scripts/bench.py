@@ -15,9 +15,11 @@ import statistics
 import sys
 import time
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -29,7 +31,10 @@ from scripts.exp_e01 import (  # noqa: E402
     PERSONA_LONG,
     PERSONA_SHORT,
 )
+from scripts.replay import read_wav  # noqa: E402
+from walkie.__main__ import build_app  # noqa: E402
 from walkie.config import Config, ModelSlot, load_config  # noqa: E402
+from walkie.hw.base import InputEvent, NullInput  # noqa: E402
 from walkie.llm.backend import LLMBackend  # noqa: E402
 from walkie.llm.litert_http import LitertHttpBackend  # noqa: E402
 from walkie.llm.litert_session import LitertSessionBackend  # noqa: E402
@@ -66,6 +71,144 @@ class BenchRow:
     decode_tok_s: float
     rss_gb: float
     n: int
+
+
+@dataclass
+class E2ERow:
+    runtime: str
+    label: str
+    status: str
+    load_s: float
+    first_audio_p50_s: float
+    first_audio_p95_s: float
+    total_p50_s: float
+    n: int
+    reply: str
+
+
+class _BenchAudio:
+    """No-hardware AudioIO: replays a WAV capture and simulates playback."""
+
+    name = "bench"
+
+    def __init__(self, samples: np.ndarray, sample_rate: int = 16000) -> None:
+        self._samples = np.asarray(samples, dtype=np.float32)
+        self._sample_rate = sample_rate
+        self.release_time: float | None = None
+        self.first_audio_time: float | None = None
+        self.done_time: float | None = None
+
+    def reset(self) -> None:
+        self.release_time = None
+        self.first_audio_time = None
+        self.done_time = None
+
+    def record_start(self) -> None:
+        return None
+
+    def record_stop(self) -> np.ndarray:
+        self.release_time = time.perf_counter()
+        return self._samples
+
+    def play(self, samples: np.ndarray, sample_rate: int) -> None:
+        now = time.perf_counter()
+        if self.first_audio_time is None:
+            self.first_audio_time = now
+        audio = np.asarray(samples, dtype=np.float32)
+        if audio.size > 0 and sample_rate > 0:
+            time.sleep(float(audio.size) / float(sample_rate))
+        self.done_time = time.perf_counter()
+
+    def stop_playback(self) -> None:
+        return None
+
+
+def run_e08_e2e(
+    config: Config,
+    slots: Sequence[str] | None,
+    runtime_override: str | None,
+    wav_path: Path,
+    language: str | None,
+    runs: int,
+) -> list[E2ERow]:
+    samples, sample_rate = read_wav(wav_path)
+    selected = [slot for slot in config.models.slots if slots is None or slot.id in set(slots)]
+    rows: list[E2ERow] = []
+    for slot in selected:
+        runtime = runtime_override or slot.runtime
+        cfg = replace(config, app=replace(config.app, default_model=slot.id))
+        if language:
+            cfg = replace(cfg, app=replace(cfg.app, default_language=language))
+        app = None
+        try:
+            app = build_app(cfg, runtime)
+            audio = _BenchAudio(samples, sample_rate)
+            app.audio = audio
+            app.input = NullInput()
+            t0 = time.perf_counter()
+            app.start()
+            load_s = time.perf_counter() - t0
+            firsts: list[float] = []
+            totals: list[float] = []
+            reply = ""
+            for run in range(runs):
+                audio.reset()
+                app.handle(InputEvent("ptt_press"))
+                app.handle(InputEvent("ptt_release"))
+                if not app.wait_for_idle(180.0):
+                    raise RuntimeError("e2e turn timed out")
+                if app.state.value == "error":
+                    raise RuntimeError("e2e turn failed")
+                reply = app.last_reply
+                if run == 0:
+                    continue
+                if (
+                    audio.release_time is None
+                    or audio.first_audio_time is None
+                    or audio.done_time is None
+                ):
+                    raise RuntimeError("e2e turn produced no audio")
+                firsts.append(audio.first_audio_time - audio.release_time)
+                totals.append(audio.done_time - audio.release_time)
+                app.handle(InputEvent("reset"))
+            rows.append(
+                E2ERow(
+                    runtime=runtime,
+                    label=slot.id,
+                    status="ok",
+                    load_s=round(load_s, 2),
+                    first_audio_p50_s=round(statistics.median(firsts), 2) if firsts else 0.0,
+                    first_audio_p95_s=round(_p95(firsts), 2) if firsts else 0.0,
+                    total_p50_s=round(statistics.median(totals), 2) if totals else 0.0,
+                    n=len(firsts),
+                    reply=reply[:160],
+                )
+            )
+        except Exception as exc:
+            rows.append(E2ERow(runtime, slot.id, f"error: {exc}", 0.0, 0.0, 0.0, 0.0, 0, ""))
+        finally:
+            if app is not None:
+                app.stop()
+                app.llm.close()
+    return rows
+
+
+def _print_e2e_rows(rows: Sequence[E2ERow]) -> None:
+    header = (
+        f"{'runtime':<14} {'label':<12} {'status':<7} {'load_s':>6} "
+        f"{'first_audio_p50':>16} {'first_audio_p95':>16} {'total_p50':>10} n"
+    )
+    print(header)
+    print("-" * len(header))
+    for row in rows:
+        print(
+            f"{row.runtime:<14} {row.label:<12} {row.status:<7} {row.load_s:>6.2f} "
+            f"{row.first_audio_p50_s:>16.2f} {row.first_audio_p95_s:>16.2f} "
+            f"{row.total_p50_s:>10.2f} {row.n}"
+        )
+    for row in rows:
+        if row.reply:
+            print(f"  {row.label}: {row.reply!r}")
 
 
 def _p95(values: list[float]) -> float:
@@ -326,6 +469,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limits", type=int, nargs="+", default=[140], help="E03 chunk limits")
     parser.add_argument("--config-dir", default=str(REPO_ROOT / "config"))
     parser.add_argument("--json-out", type=Path, default=None)
+    parser.add_argument(
+        "--e2e",
+        action="store_true",
+        help="E08 end-to-end PTT turn using --wav through STT+LLM+TTS (no audio hardware)",
+    )
+    parser.add_argument("--wav", type=Path, default=None, help="16 kHz mono WAV input for --e2e")
+    parser.add_argument(
+        "--lang", default=None, help="language code for --e2e (default from app.yaml)"
+    )
     args = parser.parse_args(argv)
 
     if args.list:
@@ -344,6 +496,24 @@ def main(argv: list[str] | None = None) -> int:
     personas = {"short": PERSONA_SHORT}
     if args.personas == "both":
         personas["long"] = PERSONA_LONG
+
+    if args.experiment == "E08" and args.e2e:
+        if args.wav is None or not args.wav.is_file():
+            parser.error("--e2e requires --wav <path-to-wav>")
+        slots_e2e = [item.strip() for item in args.slots.split(",")] if args.slots else None
+        e2e_rows = run_e08_e2e(config, slots_e2e, args.runtime, args.wav, args.lang, args.runs)
+        _print_e2e_rows(e2e_rows)
+        if args.json_out is not None:
+            args.json_out.parent.mkdir(parents=True, exist_ok=True)
+            args.json_out.write_text(
+                json.dumps(
+                    {"experiment": "E08-e2e", "rows": [asdict(r) for r in e2e_rows]},
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        return 0
 
     if args.experiment in ("E01", "E02"):
         runtimes = [item.strip() for item in args.runtimes.split(",") if item.strip()]
