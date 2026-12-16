@@ -26,16 +26,21 @@ check: test typecheck
 
 # One-shot local loop: regenerate CAD/STL exports, build the Angular panel
 # (real STL preview), then start daemon + panel on http://127.0.0.1:8765.
+# Default is real litert_http + device audio + Moonshine on the Mac.
 # mode: mock | config | litert_session | litert_http | ...
-dev mode="mock": cad panel-build
+dev mode="litert_http": cad panel-build
     {{run}} python -m walkie --dev --backend {{mode}}
 
-# Same as `dev` but with real litert_http + device audio + Moonshine (Mac).
+# Same one-shot loop with mock LLM/STT/TTS (no audio output).
+dev-mock: cad panel-build
+    {{run}} python -m walkie --dev --backend mock
+
+# Alias for `dev` (kept for compatibility).
 dev-real: cad panel-build
     {{run}} python -m walkie --dev --backend litert_http
 
 # Start the daemon without regenerating assets (faster restart).
-dev-only mode="mock":
+dev-only mode="litert_http":
     {{run}} python -m walkie --dev --backend {{mode}}
 
 # Compile config/persona.yaml into build/persona.json (versioned artifact).

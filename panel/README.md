@@ -18,8 +18,9 @@ drive the device from a laptop or phone browser.
 ## Run
 
 ```bash
-# One-shot: regenerate CAD STLs + build panel + serve on :8765
-just dev            # mock; or: just dev-real
+# One-shot: regenerate CAD STLs + build panel + serve on :8765 (real audio)
+just dev            # real litert_http/audio/Moonshine
+just dev-mock       # mock LLM/STT/TTS, no audio
 just dev-only       # skip the CAD/panel rebuild on restart
 
 # Only the panel pieces

@@ -26,9 +26,9 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 ```bash
 just setup     # sync .venv with uv (add extra="--extra voice" for ML/audio deps)
 just check     # pytest + ruff + config/persona validation
-just dev       # one-shot: CadQuery STL + panel build + daemon on :8765 (mock)
-just dev-real  # same with real litert_http + mic/speaker + Moonshine STT/TTS
-just dev-only  # just restart the daemon without rebuilding CAD/panel
+just dev       # real one-shot: CadQuery STL + panel + litert_http/audio/Moonshine
+just dev-mock  # same but mock LLM/STT/TTS (no sound; useful for UI only)
+just dev-only  # restart the real daemon without rebuilding CAD/panel
 ```
 
 In `just dev` (terminal focused):

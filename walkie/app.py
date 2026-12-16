@@ -452,6 +452,7 @@ class WalkieApp:
             "state": self.state.value,
             "model": self.current_model.id,
             "runtime": self.current_model.runtime,
+            "llm": self.llm.name,
             "language": self.language,
             "persona": self.persona.name,
             "persona_hash": self.persona_hash,

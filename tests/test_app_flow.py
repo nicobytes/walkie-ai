@@ -182,6 +182,8 @@ def test_snapshot_contains_panel_fields():
     snapshot = app.snapshot()
     assert snapshot["state"] == "idle"
     assert snapshot["model"] == "gemma4-e2b"
+    assert snapshot["runtime"] == "litert_http"
+    assert snapshot["llm"] == "mock"
     assert snapshot["language"] == "es"
     assert snapshot["persona"] == "Walkie"
     assert len(snapshot["persona_hash"]) == 64
