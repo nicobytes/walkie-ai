@@ -2,8 +2,8 @@ import { Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class ViewerService {
-  readonly yaw = signal(0.42);
-  readonly pitch = signal(0.06);
+  readonly yaw = signal(0.45);
+  readonly pitch = signal(0.07);
   readonly dragging = signal(false);
 
   private lastX = 0;
@@ -39,7 +39,7 @@ export class ViewerService {
   }
 
   resetView(): void {
-    this.yaw.set(0.42);
-    this.pitch.set(0.06);
+    this.yaw.set(0.45);
+    this.pitch.set(0.07);
   }
 }

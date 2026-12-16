@@ -52,7 +52,11 @@ panel-build:
 panel-dev:
     cd panel && npm start
 
-# Open the parametric case in OpenSCAD (macOS); on Linux run openscad directly.
+# Generate STEP/STL case + coupon exports and Angular preview meshes (CadQuery).
+cad:
+    uv run --with cadquery python hardware/case/generate.py
+
+# Open the legacy OpenSCAD mirror in OpenSCAD (macOS); CadQuery is canonical.
 openscad:
     @echo "open hardware/case/case.scad or hardware/case/coupon.scad in OpenSCAD"
     @open -a OpenSCAD hardware/case/case.scad 2>/dev/null || true
