@@ -11,7 +11,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -37,22 +37,25 @@ def load_persona(path: Path) -> Persona:
     if not path.is_file():
         raise PersonaError(f"Missing persona file: {path}")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw_data: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         raise PersonaError(f"Invalid YAML in {path}: {exc}") from exc
-    if not isinstance(data, dict):
+    if not isinstance(raw_data, dict):
         raise PersonaError(f"{path} must contain a YAML mapping")
+    data = {str(key): item for key, item in cast(dict[object, Any], raw_data).items()}
 
+    required: dict[str, str] = {}
     for key in ("id", "name", "prompt"):
-        value = data.get(key)
+        value: Any = data.get(key)
         if not isinstance(value, str) or not value.strip():
             raise PersonaError(f"{path}: {key!r} must be a non-empty string")
+        required[key] = value.strip()
 
-    prompt = data["prompt"].strip()
+    prompt = required["prompt"]
     if len(prompt) > MAX_PROMPT_CHARS:
         raise PersonaError(f"{path}: prompt is {len(prompt)} chars (max {MAX_PROMPT_CHARS})")
 
-    raw_temperature = data.get("temperature", 0.7)
+    raw_temperature: Any = data.get("temperature", 0.7)
     try:
         temperature = float(raw_temperature)
     except (TypeError, ValueError) as exc:
@@ -60,20 +63,23 @@ def load_persona(path: Path) -> Persona:
     if not 0.0 <= temperature <= 2.0:
         raise PersonaError(f"{path}: 'temperature' must be between 0.0 and 2.0")
 
-    raw_max_tokens = data.get("max_tokens", 150)
+    raw_max_tokens: Any = data.get("max_tokens", 150)
     if isinstance(raw_max_tokens, bool) or not isinstance(raw_max_tokens, int):
         raise PersonaError(f"{path}: 'max_tokens' must be an integer")
     if raw_max_tokens <= 0:
         raise PersonaError(f"{path}: 'max_tokens' must be positive")
 
-    raw_greeting = data.get("greeting") or {}
+    raw_greeting: Any = data.get("greeting") or {}
     if not isinstance(raw_greeting, dict):
         raise PersonaError(f"{path}: 'greeting' must be a mapping of language -> text")
-    greeting = {str(key): str(value) for key, value in raw_greeting.items()}
+    greeting = {
+        str(key): str(value)
+        for key, value in cast(dict[object, object], raw_greeting).items()
+    }
 
     return Persona(
-        id=data["id"].strip(),
-        name=data["name"].strip(),
+        id=required["id"],
+        name=required["name"],
         prompt=prompt,
         greeting=greeting,
         temperature=temperature,

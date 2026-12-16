@@ -1,5 +1,7 @@
 import shutil
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -16,8 +18,8 @@ def _copy_config(tmp_path: Path) -> Path:
     return target
 
 
-def _edit_yaml(path: Path, mutate) -> None:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+def _edit_yaml(path: Path, mutate: Callable[[dict[str, Any]], None]) -> None:
+    data = cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
     mutate(data)
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
 
@@ -34,10 +36,10 @@ def test_real_config_loads():
     assert config.app.panel.port == 8765
 
 
-def test_unknown_default_model_is_rejected(tmp_path):
+def test_unknown_default_model_is_rejected(tmp_path: Path) -> None:
     config_dir = _copy_config(tmp_path)
 
-    def mutate(data):
+    def mutate(data: dict[str, Any]) -> None:
         data["llm"]["default_model"] = "does-not-exist"
 
     _edit_yaml(config_dir / "app.yaml", mutate)
@@ -45,21 +47,22 @@ def test_unknown_default_model_is_rejected(tmp_path):
         load_config(config_dir)
 
 
-def test_duplicate_model_slot_is_rejected(tmp_path):
+def test_duplicate_model_slot_is_rejected(tmp_path: Path) -> None:
     config_dir = _copy_config(tmp_path)
 
-    def mutate(data):
-        data["slots"].append(dict(data["slots"][0]))
+    def mutate(data: dict[str, Any]) -> None:
+        slots = cast(list[dict[str, Any]], data["slots"])
+        slots.append(dict(slots[0]))
 
     _edit_yaml(config_dir / "models.yaml", mutate)
     with pytest.raises(ConfigError, match="duplicate model slot"):
         load_config(config_dir)
 
 
-def test_invalid_llm_backend_is_rejected(tmp_path):
+def test_invalid_llm_backend_is_rejected(tmp_path: Path) -> None:
     config_dir = _copy_config(tmp_path)
 
-    def mutate(data):
+    def mutate(data: dict[str, Any]) -> None:
         data["llm"]["backend"] = "gpt-in-the-cloud"
 
     _edit_yaml(config_dir / "app.yaml", mutate)
@@ -67,10 +70,10 @@ def test_invalid_llm_backend_is_rejected(tmp_path):
         load_config(config_dir)
 
 
-def test_missing_languages_is_rejected(tmp_path):
+def test_missing_languages_is_rejected(tmp_path: Path) -> None:
     config_dir = _copy_config(tmp_path)
 
-    def mutate(data):
+    def mutate(data: dict[str, Any]) -> None:
         data.pop("languages")
 
     _edit_yaml(config_dir / "app.yaml", mutate)
@@ -78,10 +81,10 @@ def test_missing_languages_is_rejected(tmp_path):
         load_config(config_dir)
 
 
-def test_invalid_panel_port_is_rejected(tmp_path):
+def test_invalid_panel_port_is_rejected(tmp_path: Path) -> None:
     config_dir = _copy_config(tmp_path)
 
-    def mutate(data):
+    def mutate(data: dict[str, Any]) -> None:
         data["panel"]["port"] = 70000
 
     _edit_yaml(config_dir / "app.yaml", mutate)
@@ -89,10 +92,10 @@ def test_invalid_panel_port_is_rejected(tmp_path):
         load_config(config_dir)
 
 
-def test_invalid_model_color_is_rejected(tmp_path):
+def test_invalid_model_color_is_rejected(tmp_path: Path) -> None:
     config_dir = _copy_config(tmp_path)
 
-    def mutate(data):
+    def mutate(data: dict[str, Any]) -> None:
         data["slots"][0]["color"] = "green"
 
     _edit_yaml(config_dir / "models.yaml", mutate)

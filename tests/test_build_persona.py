@@ -6,7 +6,7 @@ from walkie.persona import load_persona, persona_hash
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
 
-def test_build_persona_writes_artifact_with_matching_hash(tmp_path):
+def test_build_persona_writes_artifact_with_matching_hash(tmp_path: Path) -> None:
     out = tmp_path / "build" / "persona.json"
     artifact = build_persona(CONFIG_DIR, out)
 

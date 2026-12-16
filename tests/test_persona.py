@@ -32,7 +32,7 @@ def test_greeting_falls_back_to_english_and_empty():
     assert greeting_for(Persona(id="p", name="P", prompt="x"), "es") == ""
 
 
-def test_rejects_missing_prompt(tmp_path):
+def test_rejects_missing_prompt(tmp_path: Path) -> None:
     path = tmp_path / "persona.yaml"
     path.write_text("id: x\nname: X\n", encoding="utf-8")
     with pytest.raises(PersonaError, match="prompt"):
@@ -40,7 +40,7 @@ def test_rejects_missing_prompt(tmp_path):
 
 
 @pytest.mark.parametrize("temperature", [2.5, -0.1, "hot"])
-def test_rejects_bad_temperature(tmp_path, temperature):
+def test_rejects_bad_temperature(tmp_path: Path, temperature: float | str) -> None:
     path = tmp_path / "persona.yaml"
     path.write_text(
         f"id: x\nname: X\nprompt: hi\ntemperature: {temperature}\n",
@@ -50,7 +50,7 @@ def test_rejects_bad_temperature(tmp_path, temperature):
         load_persona(path)
 
 
-def test_rejects_non_positive_max_tokens(tmp_path):
+def test_rejects_non_positive_max_tokens(tmp_path: Path) -> None:
     path = tmp_path / "persona.yaml"
     path.write_text("id: x\nname: X\nprompt: hi\nmax_tokens: 0\n", encoding="utf-8")
     with pytest.raises(PersonaError, match="max_tokens"):

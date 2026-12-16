@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -109,47 +109,53 @@ class Config:
     config_dir: Path
 
 
+def _as_dict(value: object, where: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ConfigError(f"{where} must be a mapping")
+    raw = cast(dict[object, Any], value)
+    return {str(key): item for key, item in raw.items()}
+
+
+def _as_list(value: object, where: str) -> list[object]:
+    if not isinstance(value, list) or not value:
+        raise ConfigError(f"{where} must be a non-empty list")
+    return cast(list[object], value)
+
+
 def _read_yaml(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise ConfigError(f"Missing config file: {path}")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         raise ConfigError(f"Invalid YAML in {path}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise ConfigError(f"{path} must contain a YAML mapping")
-    return data
+    return _as_dict(data, str(path))
 
 
 def _require(mapping: dict[str, Any], key: str, where: str) -> Any:
-    value = mapping.get(key)
+    value: Any = mapping.get(key)
     if value is None or value == "":
         raise ConfigError(f"{where}: missing required key {key!r}")
     return value
 
 
 def _mapping(data: dict[str, Any], key: str) -> dict[str, Any]:
-    value = data.get(key)
+    value: Any = data.get(key)
     if value is None:
         return {}
-    if not isinstance(value, dict):
-        raise ConfigError(f"{key!r} must be a mapping")
-    return value
+    return _as_dict(value, repr(key))
 
 
 def load_app(path: Path) -> AppConfig:
     path = Path(path)
     data = _read_yaml(path)
 
-    raw_languages = _require(data, "languages", str(path))
-    if not isinstance(raw_languages, list) or not raw_languages:
-        raise ConfigError(f"{path}: 'languages' must be a non-empty list")
+    raw_languages = _as_list(_require(data, "languages", str(path)), f"{path}: 'languages'")
     languages: list[LanguageConfig] = []
     seen_codes: set[str] = set()
-    for raw in raw_languages:
-        if not isinstance(raw, dict):
-            raise ConfigError(f"{path}: each language must be a mapping")
+    for entry in raw_languages:
         where = f"{path}:languages"
+        raw = _as_dict(entry, f"{path}: each language")
         code = str(_require(raw, "code", where))
         if code in seen_codes:
             raise ConfigError(f"{path}: duplicate language {code!r}")
@@ -216,9 +222,7 @@ def load_app(path: Path) -> AppConfig:
         if getattr(gpio, field_name) < 0:
             raise ConfigError(f"{path}: gpio.{field_name} must be >= 0")
 
-    raw_llm = _require(data, "llm", str(path))
-    if not isinstance(raw_llm, dict):
-        raise ConfigError(f"{path}: 'llm' must be a mapping")
+    raw_llm = _as_dict(_require(data, "llm", str(path)), f"{path}: 'llm'")
     llm_backend = str(_require(raw_llm, "backend", f"{path}:llm"))
     if llm_backend not in VALID_LLM_BACKENDS:
         raise ConfigError(
@@ -242,15 +246,12 @@ def load_app(path: Path) -> AppConfig:
 def load_models(path: Path) -> ModelsConfig:
     path = Path(path)
     data = _read_yaml(path)
-    raw_slots = _require(data, "slots", str(path))
-    if not isinstance(raw_slots, list) or not raw_slots:
-        raise ConfigError(f"{path}: 'slots' must be a non-empty list")
+    raw_slots = _as_list(_require(data, "slots", str(path)), f"{path}: 'slots'")
 
     slots: list[ModelSlot] = []
     seen_ids: set[str] = set()
-    for raw in raw_slots:
-        if not isinstance(raw, dict):
-            raise ConfigError(f"{path}: each slot must be a mapping")
+    for entry in raw_slots:
+        raw = _as_dict(entry, f"{path}: each slot")
         slot_id = str(_require(raw, "id", str(path)))
         if slot_id in seen_ids:
             raise ConfigError(f"{path}: duplicate model slot {slot_id!r}")

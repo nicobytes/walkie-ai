@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import pytest
 
 from walkie.states import Event, Machine, State
@@ -16,7 +18,7 @@ from walkie.states import Event, Machine, State
         ),
     ],
 )
-def test_happy_path(events, expected):
+def test_happy_path(events: Sequence[Event], expected: State) -> None:
     machine = Machine()
     for event in events:
         machine.handle(event)

@@ -1,4 +1,5 @@
-from dataclasses import replace
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from walkie.app import WalkieApp
@@ -7,29 +8,39 @@ from walkie.audio.stt import MockSTT
 from walkie.audio.tts import MockTTS
 from walkie.config import load_config
 from walkie.hw.base import InputEvent, NullInput
+from walkie.llm.backend import LLMBackend
 from walkie.llm.mock import MockBackend
 from walkie.states import State
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
 
-def _build(**overrides):
+@dataclass(frozen=True)
+class MockParts:
+    llm: MockBackend
+    stt: MockSTT
+    tts: MockTTS
+    audio: NullAudio
+
+
+def _build(llm: LLMBackend | None = None) -> tuple[WalkieApp, MockParts]:
     config = load_config(CONFIG_DIR)
-    parts = {
-        "llm": overrides.get("llm", MockBackend(reply="Hola, te escucho.")),
-        "stt": overrides.get("stt", MockSTT("hola")),
-        "tts": overrides.get("tts", MockTTS()),
-        "audio": overrides.get("audio", NullAudio()),
-    }
+    default_llm = MockBackend(reply="Hola, te escucho.")
+    parts = MockParts(
+        llm=default_llm,
+        stt=MockSTT("hola"),
+        tts=MockTTS(),
+        audio=NullAudio(),
+    )
     app = WalkieApp(
         config.app,
         config.models,
         config.persona,
         input_backend=NullInput(),
-        audio=parts["audio"],
-        stt=parts["stt"],
-        tts=parts["tts"],
-        llm=parts["llm"],
+        audio=parts.audio,
+        stt=parts.stt,
+        tts=parts.tts,
+        llm=llm if llm is not None else default_llm,
     )
     return app, parts
 
@@ -46,14 +57,14 @@ def test_full_turn_ends_idle_with_reply():
     assert app.last_reply == "Hola, te escucho."
     assert len(app.history) == 2
 
-    assert parts["llm"].calls == 1
-    messages = parts["llm"].last_messages
+    assert parts.llm.calls == 1
+    messages = parts.llm.last_messages
     assert messages[0] == {"role": "system", "content": app.persona.prompt}
     assert messages[-1] == {"role": "user", "content": "hola"}
 
-    assert parts["audio"].recorded == 1
-    assert len(parts["audio"].played) == 1
-    assert parts["tts"].calls == [("Hola, te escucho.", "es")]
+    assert parts.audio.recorded == 1
+    assert len(parts.audio.played) == 1
+    assert parts.tts.calls == [("Hola, te escucho.", "es")]
 
 
 def test_second_turn_sends_history():
@@ -62,7 +73,7 @@ def test_second_turn_sends_history():
         app.handle(InputEvent("ptt_press"))
         app.handle(InputEvent("ptt_release"))
 
-    messages = parts["llm"].last_messages
+    messages = parts.llm.last_messages
     assert [message["role"] for message in messages] == [
         "system",
         "user",
@@ -122,20 +133,24 @@ def test_ptt_release_without_press_is_ignored():
     app, parts = _build()
     app.handle(InputEvent("ptt_release"))
     assert app.state is State.IDLE
-    assert parts["llm"].calls == 0
+    assert parts.llm.calls == 0
 
 
 def test_failure_enters_error_and_reset_recovers():
     class FailingLLM:
         name = "failing"
 
-        def load(self):
+        def load(self) -> None:
             return None
 
-        def reset(self):
+        def reset(self) -> None:
             return None
 
-        def chat(self, messages, on_token=None):
+        def chat(
+            self,
+            messages: Sequence[dict[str, str]],
+            on_token: Callable[[str], None] | None = None,
+        ) -> str:
             raise RuntimeError("boom")
 
     app, _ = _build(llm=FailingLLM())

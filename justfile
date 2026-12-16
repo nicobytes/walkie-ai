@@ -15,8 +15,12 @@ setup extra="":
 test:
     {{run}} pytest -q
 
-# Lint + tests + config/persona validation.
-check: test
+# Strict static type checking via basedpyright.
+typecheck:
+    {{run}} basedpyright
+
+# Lint + typecheck + tests + config/persona validation.
+check: test typecheck
     {{run}} ruff check walkie tests scripts
     {{run}} python scripts/build_persona.py --check
 
