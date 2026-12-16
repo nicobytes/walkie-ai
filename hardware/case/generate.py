@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Generate the parametric walkie case with CadQuery.
+"""Generate the fidget-walkie case with CadQuery.
 
-Outputs (under hardware/case/exports/ and panel/public/models/):
-  case.step            multi-part assembly for Onshape / CAD inspection
-  front-shell.step     individual STEP parts for Onshape editing
-  back-shell.step
-  print-plate.stl      front + back + caps laid out for printing
-  coupon.stl           E11 fit coupon (separate test print)
-  assembly.stl         assembled case (reference / slicers)
-  panel/*.stl          per-part meshes for the Angular Three preview
+Inspired by the toy fidget walkie layout: chunky rounded body, top antenna
+with red cap, orange fluted LANG knob, orange side PTT, circular speaker with
+silver ring, big status LED lens, red/green/blue buttons, perforated lower
+front panel and a screwed back cover. Sized for a Raspberry Pi 5 (8 GB) + HAT
+(interior ~62.8 x 130.8 x 32.8 mm; draft dimensions pending E09/E10/E11).
+
+Outputs (hardware/case/exports/ and panel/public/models/):
+  case.step, <part>.step     CAD parts for Onshape / inspection
+  print-plate.stl            parts laid out for printing
+  coupon.stl                  E11 fit coupon
+  assembly.stl               assembled reference
+  panel/*.stl                per-part meshes for the Angular Three preview
 
 Run:
   uv run --with cadquery python hardware/case/generate.py
@@ -17,57 +21,101 @@ Run:
 from __future__ import annotations
 
 import argparse
-import math
 from pathlib import Path
+from typing import Iterable
 
 import cadquery as cq
 
-# Mirrored from config.scad (millimetres). Coordinates here: x width, y height,
-# z depth with the front face at +body_d/2 (matches the Angular viewer).
+# ------------------------------------------------------------------ dimensions (mm)
 BODY_W = 68.0
 BODY_H = 136.0
 BODY_D = 38.0
-CORNER_R = 9.0
+CORNER_R = 12.0
 WALL = 2.6
+FRONT_Z = BODY_D / 2  # +19
 
-SPEAKER_Y = 30.0
-SPEAKER_COLS = 11
-SPEAKER_ROWS = 8
-SPEAKER_PITCH = 3.0
-SPEAKER_HOLE_D = 1.2
+# Circular speaker (top-left)
+SPEAKER_X = -12.0
+SPEAKER_Y = 32.0
+SPEAKER_OPEN_R = 14.0
+SPEAKER_GRILLE_R = 13.8
+SPEAKER_RING_R = 17.0
+SPEAKER_HOLE_R = 1.15
+SPEAKER_HOLE_PITCH = 4.2
 
-LED_Y = 8.0
-LED_HOLE_D = 5.0
+# Status LED lens (top-right, big orange in the reference becomes RGB lens)
+LED_X = 21.0
+LED_Y = 34.0
+LED_LENS_R = 7.2
+LED_RING_R = 8.6
 
-BUTTON_Y = -8.0
-BUTTON_SPACING = 18.0
-BUTTON_CAP_D = 12.0
-BUTTON_HOLE_D = BUTTON_CAP_D + 2 * 0.3
-BUTTON_CAP_H = 4.0
+# Buttons: red = RESET, green = MODEL, blue = LANG shortcut
+BUTTON_RED_X = 8.5
+BUTTON_RED_Y = 34.0
+BUTTON_RED_R = 4.2
+BUTTON_GREEN_X = 8.5
+BUTTON_GREEN_Y = 8.0
+BUTTON_GREEN_R = 4.8
+BUTTON_BLUE_X = 21.0
+BUTTON_BLUE_Y = 8.0
+BUTTON_BLUE_R = 4.8
+BUTTON_HOLE_CLEARANCE = 0.3
 
-MIC_Y = -52.0
-MIC_HOLE_D = 2.4
+# Rotary encoder knob on top-right
+KNOB_X = 17.0
+KNOB_R = 10.5
+KNOB_HEIGHT = 14.0
 
-PTT_Y = 12.0
-PTT_H = 42.0
-PTT_D = 20.0
-PTT_THICKNESS = 4.0
+# Antenna on top-left
+ANTENNA_X = -14.0
+ANTENNA_MAST_R = 5.5
+ANTENNA_COLLAR_R = 8.0
+ANTENNA_MAST_LEN = 25.0
+ANTENNA_COLLAR_LEN = 5.0
+ANTENNA_CAP_R = 5.6
+ANTENNA_CAP_LEN = 7.0
+
+# Side PTT
+PTT_Y = 6.0
+PTT_H = 44.0
+PTT_D = 22.0
+PTT_THICKNESS = 6.0
 PTT_CLEARANCE = 0.3
+PTT_X = -(BODY_W / 2 + PTT_THICKNESS / 2 - 1.5)
 
+# Front black perforated panel
+PANEL_PTS: list[tuple[float, float]] = [
+    (-25.5, -6.0),
+    (25.5, -6.0),
+    (25.5, -45.0),
+    (10.0, -58.0),
+    (-21.0, -58.0),
+    (-25.5, -52.0),
+]
+PANEL_THICKNESS = 1.8
+PANEL_HOLE_R = 1.65
+
+# Microphone port at bottom front
+MIC_Y = -55.0
+MIC_HOLE_R = 1.2
+
+# Bottom USB-C charger opening
 USB_W = 9.5
-USB_H = 3.4
+USB_H = 3.6
 
+# Back cover + screw posts
 SCREW_D = 2.4
 SCREW_CLEAR_D = 2.9
-SCREW_BOSS_D = 7.0
-SCREW_INSET_X = 13.0
-SCREW_INSET_Y = 8.0
-SCREW_POSITIONS = [
-    (-(BODY_W / 2 - SCREW_INSET_X), BODY_H / 2 - SCREW_INSET_Y),
-    (BODY_W / 2 - SCREW_INSET_X, BODY_H / 2 - SCREW_INSET_Y),
-    (-(BODY_W / 2 - SCREW_INSET_X), -(BODY_H / 2 - SCREW_INSET_Y)),
-    (BODY_W / 2 - SCREW_INSET_X, -(BODY_H / 2 - SCREW_INSET_Y)),
+SCREW_BOSS_R = 3.5
+SCREW_POSITIONS: list[tuple[float, float]] = [
+    (-18.0, -12.0),
+    (18.0, -12.0),
+    (-18.0, -48.0),
+    (18.0, -48.0),
 ]
+BACK_COVER_W = 48.0
+BACK_COVER_H = 52.0
+BACK_COVER_Y = -30.0
 
 
 def rounded_box(w: float, h: float, d: float, radius: float) -> cq.Shape:
@@ -82,14 +130,93 @@ def cylinder_z(x: float, y: float, z0: float, height: float, radius: float) -> c
     return cq.Solid.makeCylinder(radius, height, cq.Vector(x, y, z0), cq.Vector(0, 0, 1))
 
 
-def speaker_points() -> list[tuple[float, float]]:
-    points: list[tuple[float, float]] = []
-    for ix in range(SPEAKER_COLS):
-        for iy in range(SPEAKER_ROWS):
-            x = (ix - (SPEAKER_COLS - 1) / 2) * SPEAKER_PITCH
-            y = SPEAKER_Y + (iy - (SPEAKER_ROWS - 1) / 2) * SPEAKER_PITCH
-            points.append((x, y))
-    return points
+def cylinder_y(x: float, y0: float, z: float, height: float, radius: float) -> cq.Shape:
+    return cq.Solid.makeCylinder(radius, height, cq.Vector(x, y0, z), cq.Vector(0, 1, 0))
+
+
+def compound(shapes: Iterable[cq.Shape]) -> cq.Compound:
+    return cq.Compound.makeCompound(list(shapes))
+
+
+def round_cap(
+    x: float, y: float, z0: float, r: float, height: float, fillet: float = 0.5
+) -> cq.Shape:
+    solid = (
+        cq.Workplane("XY")
+        .workplane(offset=z0)
+        .center(x, y)
+        .circle(r)
+        .extrude(height)
+    )
+    try:
+        return solid.faces(">Z").edges().fillet(fillet).val()
+    except Exception:
+        return solid.val()
+
+
+def make_grille_holes() -> list[cq.Shape]:
+    holes: list[cq.Shape] = []
+    row = 0
+    y = SPEAKER_Y - 12.0
+    while y <= SPEAKER_Y + 12.0:
+        x = SPEAKER_X - 12.0 + (2.1 if row % 2 else 0.0)
+        while x <= SPEAKER_X + 12.0:
+            if (x - SPEAKER_X) ** 2 + (y - SPEAKER_Y) ** 2 <= 11.6**2:
+                holes.append(cylinder_z(x, y, 17.8, 4.0, SPEAKER_HOLE_R))
+            x += SPEAKER_HOLE_PITCH
+        y += SPEAKER_HOLE_PITCH * 0.86
+        row += 1
+    return holes
+
+
+def make_panel() -> cq.Shape:
+    panel = (
+        cq.Workplane("XY")
+        .polyline(PANEL_PTS)
+        .close()
+        .extrude(PANEL_THICKNESS)
+        .translate((0, 0, FRONT_Z - 0.1))
+    )
+    try:
+        panel = panel.edges("|Z").fillet(4.0)
+    except Exception:
+        pass
+    solid = panel.val()
+    cuts: list[cq.Shape] = []
+    row = 0
+    y = -13.0
+    while y >= -52.0:
+        x = -21.0 + (3.5 if row % 2 else 0.0)
+        while x <= 22.0:
+            if x > -24.0 and (x < 23.0 or y > -45.0):
+                cuts.append(cylinder_z(x, y, FRONT_Z - 1.0, PANEL_THICKNESS + 2.0, PANEL_HOLE_R))
+            x += 7.0
+        y -= 6.2
+        row += 1
+    cuts.append(cylinder_z(0, MIC_Y, FRONT_Z - 1.0, PANEL_THICKNESS + 2.0, MIC_HOLE_R))
+    return solid.cut(compound(cuts))
+
+
+def make_rotary_knob() -> cq.Shape:
+    central = cq.Workplane("XY").circle(KNOB_R - 1.3).extrude(KNOB_HEIGHT)
+    lobes: list[cq.Shape] = []
+    import math
+
+    for i in range(14):
+        angle = 2 * math.pi * i / 14
+        lx = (KNOB_R - 1.35) * math.cos(angle)
+        ly = (KNOB_R - 1.35) * math.sin(angle)
+        lobes.append(
+            cq.Workplane("XY").center(lx, ly).circle(1.75).extrude(KNOB_HEIGHT).val()
+        )
+    knob = central.union(compound(lobes)).val()
+    try:
+        knob = knob.faces(">Z").edges().fillet(0.6)
+    except Exception:
+        pass
+    # Build along Z, then rotate so the axis points +Y and sits on top edge.
+    knob = knob.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -90)
+    return knob.translate((KNOB_X, BODY_H / 2, 0))
 
 
 def build_case() -> dict[str, cq.Shape]:
@@ -101,27 +228,39 @@ def build_case() -> dict[str, cq.Shape]:
         max(CORNER_R - WALL, 1.0),
     ).translate((0, 0, -WALL / 2))
     hollow = outer.cut(cavity)
-
     front = hollow.intersect(box(BODY_W + 10, BODY_H + 10, BODY_D / 2, 0, 0, BODY_D / 4))
     back = hollow.intersect(box(BODY_W + 10, BODY_H + 10, BODY_D / 2, 0, 0, -BODY_D / 4))
 
-    # Front face cutouts (cylinders run along z through the front wall).
+    # Front face cutouts (through front wall)
     front_cuts: list[cq.Shape] = [
-        cylinder_z(x, y, BODY_D / 2 - WALL - 1, WALL + 2, SPEAKER_HOLE_D / 2)
-        for x, y in speaker_points()
+        cylinder_z(SPEAKER_X, SPEAKER_Y, FRONT_Z - WALL - 1, WALL + 2, SPEAKER_OPEN_R),
+        cylinder_z(LED_X, LED_Y, FRONT_Z - WALL - 1, WALL + 2, LED_LENS_R - 0.2),
+        cylinder_z(
+            BUTTON_RED_X,
+            BUTTON_RED_Y,
+            FRONT_Z - WALL - 1,
+            WALL + 2,
+            BUTTON_RED_R + BUTTON_HOLE_CLEARANCE,
+        ),
+        cylinder_z(
+            BUTTON_GREEN_X,
+            BUTTON_GREEN_Y,
+            FRONT_Z - WALL - 1,
+            WALL + 2,
+            BUTTON_GREEN_R + BUTTON_HOLE_CLEARANCE,
+        ),
+        cylinder_z(
+            BUTTON_BLUE_X,
+            BUTTON_BLUE_Y,
+            FRONT_Z - WALL - 1,
+            WALL + 2,
+            BUTTON_BLUE_R + BUTTON_HOLE_CLEARANCE,
+        ),
+        cylinder_z(0, MIC_Y, FRONT_Z - WALL - 1, WALL + 2, MIC_HOLE_R),
     ]
-    front_cuts += [
-        cylinder_z(0, LED_Y, BODY_D / 2 - WALL - 1, WALL + 2, LED_HOLE_D / 2),
-        cylinder_z(0, MIC_Y, BODY_D / 2 - WALL - 1, WALL + 2, MIC_HOLE_D / 2),
-    ]
-    for i in (-1, 0, 1):
-        front_cuts.append(
-            cylinder_z(
-                i * BUTTON_SPACING, BUTTON_Y, BODY_D / 2 - WALL - 1, WALL + 2, BUTTON_HOLE_D / 2
-            )
-        )
+    front = front.cut(compound(front_cuts))
 
-    # Openings at the split plane (cut both halves).
+    # Openings at split plane (cut both halves)
     ptt_opening = box(
         WALL * 3 + 2,
         PTT_H + 2 * PTT_CLEARANCE,
@@ -131,76 +270,143 @@ def build_case() -> dict[str, cq.Shape]:
         0,
     )
     usb_opening = box(USB_W, WALL * 3 + 2, USB_H, 0, -BODY_H / 2, 0)
+    antenna_socket = cylinder_y(
+        ANTENNA_X, BODY_H / 2 - 8.0, 0.0, WALL + 8.0, ANTENNA_MAST_R + 0.25
+    )
+    front = front.cut(ptt_opening).cut(usb_opening).cut(antenna_socket)
+    back = back.cut(ptt_opening).cut(usb_opening).cut(antenna_socket)
 
-    front = front.cut(cq.Compound.makeCompound(front_cuts))
-    front = front.cut(ptt_opening).cut(usb_opening)
-    back = back.cut(ptt_opening).cut(usb_opening)
-
-    # Corner screw posts: front bosses meet the back sleeves at the seam (z=0).
+    # Back-cover screw posts: front bosses meet back sleeves at z=0.
+    boss_h = BODY_D / 2 - WALL
     front_posts: list[cq.Shape] = []
     back_posts: list[cq.Shape] = []
     for x, y in SCREW_POSITIONS:
-        # Front boss from front inner wall (z=+BODY_D/2-WALL) to seam z=0.
-        boss_h = BODY_D / 2 - WALL
         front_posts.append(
-            cq.Solid.makeCylinder(SCREW_BOSS_D / 2, boss_h, cq.Vector(x, y, 0), cq.Vector(0, 0, 1))
-        )
-        # Back sleeve from seam z=0 to back inner wall.
-        back_posts.append(
             cq.Solid.makeCylinder(
-                SCREW_BOSS_D / 2, boss_h, cq.Vector(x, y, -boss_h), cq.Vector(0, 0, 1)
+                SCREW_BOSS_R, boss_h, cq.Vector(x, y, 0), cq.Vector(0, 0, 1)
             )
         )
-    front = front.fuse(cq.Compound.makeCompound(front_posts))
-    back = back.fuse(cq.Compound.makeCompound(back_posts))
+        back_posts.append(
+            cq.Solid.makeCylinder(
+                SCREW_BOSS_R, boss_h, cq.Vector(x, y, -boss_h), cq.Vector(0, 0, 1)
+            )
+        )
+    front = front.fuse(compound(front_posts))
+    back = back.fuse(compound(back_posts))
 
-    # Screw holes: blind pilot in front bosses, through clearance in back sleeves.
     front_holes: list[cq.Shape] = []
     back_holes: list[cq.Shape] = []
     for x, y in SCREW_POSITIONS:
-        # Front boss: pilot hole from seam z=0 into boss (leave front wall solid).
-        front_holes.append(cylinder_z(x, y, 0, BODY_D / 2 - WALL - 3.0, SCREW_D / 2))
-        # Back sleeve + wall: through clearance hole.
+        front_holes.append(cylinder_z(x, y, 0, boss_h - 3.0, SCREW_D / 2))
         back_holes.append(cylinder_z(x, y, -BODY_D / 2 - 1, BODY_D / 2 + 1, SCREW_CLEAR_D / 2))
-    front = front.cut(cq.Compound.makeCompound(front_holes))
-    back = back.cut(cq.Compound.makeCompound(back_holes))
+    front = front.cut(compound(front_holes))
+    back = back.cut(compound(back_holes))
 
-    # Button caps / PTT / LED lens as separate printable parts.
-    buttons: dict[str, cq.Shape] = {}
-    for index, x in enumerate((-BUTTON_SPACING, 0.0, BUTTON_SPACING), start=1):
-        z0 = BODY_D / 2 - 1.0
-        buttons[f"button-{index}"] = (
-            cq.Workplane("XY")
-            .workplane(offset=z0)
-            .center(x, BUTTON_Y)
-            .circle(BUTTON_CAP_D / 2)
-            .extrude(BUTTON_CAP_H + 1.0)
-            .faces(">Z")
-            .edges()
-            .fillet(0.5)
-            .val()
-        )
+    # Speaker ring + perforated grille
+    grille = cylinder_z(SPEAKER_X, SPEAKER_Y, 18.2, 2.4, SPEAKER_GRILLE_R)
+    grille = grille.cut(compound(make_grille_holes()))
+    ring_outer = cylinder_z(SPEAKER_X, SPEAKER_Y, 18.0, 2.8, SPEAKER_RING_R)
+    ring_inner = cylinder_z(SPEAKER_X, SPEAKER_Y, 17.5, 4.0, SPEAKER_GRILLE_R - 0.1)
+    speaker_ring = ring_outer.cut(ring_inner)
 
+    # Big status LED ring + lens
+    led_ring = cylinder_z(LED_X, LED_Y, 18.0, 2.6, LED_RING_R).cut(
+        cylinder_z(LED_X, LED_Y, 17.5, 4.0, LED_LENS_R - 0.1)
+    )
+    led_lens = cylinder_z(LED_X, LED_Y, 18.0, 2.2, LED_LENS_R - 0.2)
+
+    # Colored button caps
+    red_button = round_cap(
+        BUTTON_RED_X, BUTTON_RED_Y, FRONT_Z - 1.0, BUTTON_RED_R, 3.6, 0.6
+    )
+    green_button = round_cap(
+        BUTTON_GREEN_X, BUTTON_GREEN_Y, FRONT_Z - 1.0, BUTTON_GREEN_R, 3.6, 0.6
+    )
+    blue_button = round_cap(
+        BUTTON_BLUE_X, BUTTON_BLUE_Y, FRONT_Z - 1.0, BUTTON_BLUE_R, 3.6, 0.6
+    )
+
+    # Orange ribbed side PTT
     ptt_cap = (
         cq.Workplane("XY")
-        .box(PTT_THICKNESS + 1.0, PTT_H, PTT_D)
+        .box(PTT_THICKNESS, PTT_H, PTT_D)
         .edges()
-        .fillet(1.8)
-        .translate((-BODY_W / 2 - PTT_THICKNESS / 2 + 1.0, PTT_Y, 0))
+        .fillet(2.0)
+        .translate((PTT_X, PTT_Y, 0))
         .val()
     )
-    led_lens = cylinder_z(0, LED_Y, BODY_D / 2 - 0.6, 1.2, (LED_HOLE_D - 1.0) / 2)
+    ribs: list[cq.Shape] = []
+    for rib_y in (-16.0, -8.0, 0.0, 8.0, 16.0):
+        ribs.append(box(3.0, 1.2, PTT_D + 1.0, PTT_X - 2.0, PTT_Y + rib_y, 0))
+    ptt_cap = ptt_cap.cut(compound(ribs))
 
-    parts: dict[str, cq.Shape] = {
+    # Antenna mast + red tip cap
+    mast = cylinder_y(
+        ANTENNA_X,
+        BODY_H / 2,
+        0.0,
+        ANTENNA_COLLAR_LEN,
+        ANTENNA_COLLAR_R,
+    ).fuse(
+        cylinder_y(
+            ANTENNA_X,
+            BODY_H / 2 + ANTENNA_COLLAR_LEN - 1.0,
+            0.0,
+            ANTENNA_MAST_LEN + 1.0,
+            ANTENNA_MAST_R,
+        )
+    )
+    antenna_cap = (
+        cq.Workplane("XY")
+        .workplane(offset=0)
+        .circle(ANTENNA_CAP_R)
+        .extrude(ANTENNA_CAP_LEN)
+        .faces(">Z")
+        .edges()
+        .fillet(1.2)
+        .val()
+    )
+    antenna_cap = antenna_cap.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -90)
+    antenna_cap = antenna_cap.translate(
+        (ANTENNA_X, BODY_H / 2 + ANTENNA_COLLAR_LEN + ANTENNA_MAST_LEN, 0)
+    )
+
+    # Back cover plate with screw clearance holes (rounded profile in XY).
+    back_cover = (
+        cq.Workplane("XY")
+        .rect(BACK_COVER_W, BACK_COVER_H)
+        .extrude(2.2)
+        .edges("|Z")
+        .fillet(5.0)
+        .translate((0, BACK_COVER_Y, -BODY_D / 2 - 2.6))
+        .val()
+    )
+    cover_holes = [
+        cylinder_z(x, y, -BODY_D / 2 - 3.0, 5.0, SCREW_CLEAR_D / 2)
+        for x, y in SCREW_POSITIONS
+    ]
+    back_cover = back_cover.cut(compound(cover_holes))
+
+    panel = make_panel()
+    knob = make_rotary_knob()
+
+    return {
         "front-shell": front,
         "back-shell": back,
-        "button-1": buttons["button-1"],
-        "button-2": buttons["button-2"],
-        "button-3": buttons["button-3"],
-        "ptt-cap": ptt_cap,
+        "front-panel": panel,
+        "speaker-ring": speaker_ring,
+        "speaker-grille": grille,
+        "led-ring": led_ring,
         "led-lens": led_lens,
+        "button-red": red_button,
+        "button-green": green_button,
+        "button-blue": blue_button,
+        "ptt-cap": ptt_cap,
+        "rotary-knob": knob,
+        "antenna-mast": mast,
+        "antenna-cap": antenna_cap,
+        "back-cover": back_cover,
     }
-    return parts
 
 
 def build_coupon() -> cq.Shape:
@@ -215,93 +421,126 @@ def build_coupon() -> cq.Shape:
                 18.0,
                 -1.0,
                 coupon_t + 2,
-                (BUTTON_CAP_D + 2 * clearance) / 2,
+                (BUTTON_GREEN_R * 2 + 2 * clearance) / 2,
             )
         )
-    cuts.append(cylinder_z(-28.0, -18.0, -1.0, coupon_t + 2, LED_HOLE_D / 2))
-    cuts.append(cylinder_z(-12.0, -18.0, -1.0, coupon_t + 2, MIC_HOLE_D / 2))
-    for origin_x in (10.0, 42.0):
+    cuts.append(cylinder_z(-28.0, -18.0, -1.0, coupon_t + 2, LED_LENS_R))
+    cuts.append(cylinder_z(-12.0, -18.0, -1.0, coupon_t + 2, MIC_HOLE_R))
+    for origin_x in (8.0, 38.0):
         for ix in range(5):
             for iy in range(4):
                 cuts.append(
                     cylinder_z(
-                        origin_x + ix * SPEAKER_PITCH,
-                        -26.0 + iy * SPEAKER_PITCH,
+                        origin_x + ix * 4.0,
+                        -26.0 + iy * 4.0,
                         -1.0,
                         coupon_t + 2,
-                        SPEAKER_HOLE_D / 2,
+                        SPEAKER_HOLE_R,
                     )
                 )
-    return plate.cut(cq.Compound.makeCompound(cuts))
+    return plate.cut(compound(cuts))
 
 
-def _bed(shape: cq.Shape, x: float = 0.0, y: float = 0.0, flip_x: bool = False) -> cq.Shape:
+def _bed(shape: cq.Shape, x: float, y: float, flip_x: bool = False) -> cq.Shape:
     result = shape
     if flip_x:
         result = result.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180)
     bb = result.BoundingBox()
-    return result.translate((x - (bb.xmin + bb.xmax) / 2, y - (bb.ymin + bb.ymax) / 2, -bb.zmin))
+    return result.translate(
+        (x - (bb.xmin + bb.xmax) / 2, y - (bb.ymin + bb.ymax) / 2, -bb.zmin)
+    )
 
 
 def export_all(parts: dict[str, cq.Shape], exports: Path, panel_models: Path) -> None:
     exports.mkdir(parents=True, exist_ok=True)
     panel_models.mkdir(parents=True, exist_ok=True)
 
-    # Multi-part assembly for Onshape / CAD viewers.
-    assembly = cq.Assembly(name="walkie-case")
     colors = {
-        "front-shell": cq.Color(0.16, 0.2, 0.18),
-        "back-shell": cq.Color(0.14, 0.17, 0.15),
-        "button-1": cq.Color(0.16, 0.24, 0.2),
-        "button-2": cq.Color(0.17, 0.24, 0.3),
-        "button-3": cq.Color(0.36, 0.17, 0.17),
-        "ptt-cap": cq.Color(0.22, 0.27, 0.23),
-        "led-lens": cq.Color(0.29, 0.87, 0.5),
+        "front-shell": cq.Color(0.96, 0.77, 0.12),
+        "back-shell": cq.Color(0.96, 0.77, 0.12),
+        "front-panel": cq.Color(0.10, 0.11, 0.11),
+        "speaker-ring": cq.Color(0.78, 0.80, 0.82),
+        "speaker-grille": cq.Color(0.78, 0.80, 0.82),
+        "led-ring": cq.Color(0.78, 0.80, 0.82),
+        "led-lens": cq.Color(0.96, 0.48, 0.09),
+        "button-red": cq.Color(0.86, 0.16, 0.14),
+        "button-green": cq.Color(0.16, 0.62, 0.42),
+        "button-blue": cq.Color(0.18, 0.45, 0.75),
+        "ptt-cap": cq.Color(0.96, 0.48, 0.09),
+        "rotary-knob": cq.Color(0.96, 0.48, 0.09),
+        "antenna-mast": cq.Color(0.09, 0.10, 0.10),
+        "antenna-cap": cq.Color(0.88, 0.16, 0.14),
+        "back-cover": cq.Color(0.96, 0.77, 0.12),
     }
+    assembly = cq.Assembly(name="walkie-fidget-case")
     for name, shape in parts.items():
         assembly.add(shape, name=name, color=colors.get(name))
-
-    assembly.save(str(exports / "case.step"))
-    for name, shape in parts.items():
         cq.exporters.export(shape, str(exports / f"{name}.step"))
+    assembly.save(str(exports / "case.step"))
 
-    # Assembled STL for slicers / reference.
-    compound = cq.Compound.makeCompound(list(parts.values()))
+    all_shapes = list(parts.values())
     cq.exporters.export(
-        compound, str(exports / "assembly.stl"), tolerance=0.2, angularTolerance=0.3
+        compound(all_shapes), str(exports / "assembly.stl"), tolerance=0.2, angularTolerance=0.3
     )
 
-    # Print plate: both shells face down, caps placed below.
-    print_parts: list[cq.Shape] = [
-        _bed(parts["front-shell"], x=-(BODY_W + 14) / 2, flip_x=True),
-        _bed(parts["back-shell"], x=(BODY_W + 14) / 2),
+    # Print plate 1 (fits 220 x 220 mm): both shells face-down + big panels.
+    plate_parts: list[cq.Shape] = [
+        _bed(parts["front-shell"], x=-(BODY_W + 12) / 2, y=30.0, flip_x=True),
+        _bed(parts["back-shell"], x=(BODY_W + 12) / 2, y=30.0, flip_x=False),
+        _bed(parts["front-panel"], x=-40.0, y=-76.0),
+        _bed(parts["back-cover"], x=40.0, y=-76.0),
     ]
-    cap_x = -30.0
-    for name in ("button-1", "button-2", "button-3", "ptt-cap", "led-lens"):
-        print_parts.append(_bed(parts[name], x=cap_x, y=-(BODY_H / 2 + 26)))
-        cap_x += 22.0
     cq.exporters.export(
-        cq.Compound.makeCompound(print_parts),
+        compound(plate_parts),
         str(exports / "print-plate.stl"),
         tolerance=0.2,
         angularTolerance=0.3,
     )
 
+    # Print plate 2: small parts in rows (fits 160 x 160 mm easily).
+    small_names = [
+        "speaker-ring",
+        "speaker-grille",
+        "led-ring",
+        "led-lens",
+        "button-red",
+        "button-green",
+        "button-blue",
+        "ptt-cap",
+        "rotary-knob",
+        "antenna-mast",
+        "antenna-cap",
+    ]
+    small_parts: list[cq.Shape] = []
+    row_x = -70.0
+    row_y = 0.0
+    row_max_h = 0.0
+    for name in small_names:
+        shape = parts[name]
+        bb = shape.BoundingBox()
+        w = bb.xmax - bb.xmin
+        h = bb.ymax - bb.ymin
+        if row_x + w > 70.0:
+            row_x = -70.0
+            row_y -= row_max_h + 8.0
+            row_max_h = 0.0
+        small_parts.append(_bed(shape, x=row_x + w / 2, y=row_y - h / 2))
+        row_x += w + 6.0
+        row_max_h = max(row_max_h, h)
+    cq.exporters.export(
+        compound(small_parts),
+        str(exports / "small-parts.stl"),
+        tolerance=0.2,
+        angularTolerance=0.3,
+    )
+
     coupon = build_coupon()
-    cq.exporters.export(coupon, str(exports / "coupon.stl"), tolerance=0.15, angularTolerance=0.25)
+    cq.exporters.export(
+        coupon, str(exports / "coupon.stl"), tolerance=0.15, angularTolerance=0.25
+    )
     cq.exporters.export(coupon, str(exports / "coupon.step"))
 
-    # Per-part STL meshes for the Angular Three preview (centred, mm).
-    panel_map = {
-        "shell-front": parts["front-shell"],
-        "shell-back": parts["back-shell"],
-        "button-1": parts["button-1"],
-        "button-2": parts["button-2"],
-        "button-3": parts["button-3"],
-        "ptt-cap": parts["ptt-cap"],
-        "led-lens": parts["led-lens"],
-    }
-    for name, shape in panel_map.items():
+    for name, shape in parts.items():
         cq.exporters.export(
             shape,
             str(panel_models / f"{name}.stl"),
@@ -311,7 +550,7 @@ def export_all(parts: dict[str, cq.Shape], exports: Path, panel_models: Path) ->
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate walkie case STEP/STL with CadQuery")
+    parser = argparse.ArgumentParser(description="Generate fidget walkie case STEP/STL")
     root = Path(__file__).resolve().parent
     parser.add_argument("--exports", type=Path, default=root / "exports")
     parser.add_argument(

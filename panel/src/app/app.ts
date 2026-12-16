@@ -41,12 +41,27 @@ export class App implements OnInit {
       case 'speaking':
         return 'hablando';
       case 'swapping':
-        return 'cambiando modelo';
+        return 'cambiando de modelo';
       case 'error':
-        return 'error';
+        return 'algo falló';
       default:
         return 'sin conexión';
     }
+  }
+
+  protected languageCode(): string {
+    return (this.panel.state()?.language ?? 'es').toUpperCase();
+  }
+
+  protected languageName(): string {
+    const code = this.panel.state()?.language;
+    if (code === 'es') {
+      return 'Español';
+    }
+    if (code === 'en') {
+      return 'English';
+    }
+    return '—';
   }
 
   protected shortHash(): string {

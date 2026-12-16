@@ -14,6 +14,9 @@ parked (E06/E07) and cloned voice (Piper fine-tune) is the last experiment
   (hostname/user/SSH key/Wi-Fi).
 - Free disk ≥ 12 GB (Gemma 2.6 GB + compile cache ~1 GB + Whisper small ~0.5 GB
   + repo/venv/panel ~1 GB, plus margin).
+- Printing (later): `hardware/case/exports/coupon.stl` first, then
+  `print-plate.stl` (shells + panels, 148×200 mm) and `small-parts.stl`
+  (~126×86 mm).
 
 Sanity check over SSH:
 

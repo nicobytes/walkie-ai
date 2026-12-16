@@ -6,10 +6,16 @@ drive the device from a laptop or phone browser.
 
 - Stack: Angular (latest stable), standalone components, no SSR, no NgRx.
 - 3D viewer: [Angular Three](https://angularthree.org/) v5 (`angular-three` +
-  `three`) loads the **CadQuery-exported STL parts** from `public/models/`
-  (`just cad` regenerates them from `hardware/case/generate.py`). LED colour
-  follows daemon state and the side PTT lights up while listening. Drag to
-  orbit, double-click to reset the view.
+  `three`) loads the **CadQuery-exported fidget-walkie STL parts** from
+  `public/models/` (`just cad` regenerates them from `hardware/case/generate.py`).
+  Yellow shell, red-tipped antenna, orange rotary LANG knob, orange side PTT,
+  silver speaker grille, RGB status lens, colored buttons and perforated
+  charcoal panel echo the physical print; LED colour follows daemon state and
+  the side PTT glows while listening. Drag to orbit, double-click to reset.
+- Redesign UI: tactile fidget-toy workbench (powder-blue perforated stage,
+  warm paper deck, orange PTT paddle, rotary language dial, red reset key,
+  radio-log transcript), responsive down to mobile with reduced-motion and
+  visible focus states.
 - Served as static files by the daemon. No Node.js on the Pi: build from the Mac
   and ship `panel/dist` with `just deploy`.
 - Out of scope: it is never displayed on the device and must not be required for

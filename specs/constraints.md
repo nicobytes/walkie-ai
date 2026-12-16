@@ -24,7 +24,7 @@ it can change.
 | Audio path C | INMP441 + MAX98357A raw I2S | high risk (custom overlay), not v1 |
 | Status LED | 1× WS2812 (RGB) | state + model colour |
 | Power | 5 V / 5 A (25 W) | battery target ≥ 3 h (E09) |
-| Enclosure | 3D printed, parametric OpenSCAD | text-based, versioned in git |
+| Enclosure | 3D printed, parametric CadQuery (STEP/STL, Onshape-compatible) | text-based, versioned in git; fidget-walkie layout |
 | Indicators | LEDs only | no buzzer speaker separate from main output |
 
 ## Performance budgets (to be validated by experiments)

@@ -1,31 +1,36 @@
 <main class="shell" [attr.data-state]="stateClass()">
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-toy" aria-hidden="true">
+        <span class="brand-antenna"></span>
+        <span class="brand-speaker"></span>
+      </span>
       <div>
-        <h1>walkie<span>-ai</span></h1>
-        <p class="subtitle">panel LAN · instrumento, no producto</p>
+        <h1>walkie<span>·</span>ai</h1>
+        <p class="tagline">Tu intercomunicador de bolsillo, ahora en la mesa.</p>
       </div>
     </div>
-    <div class="status-pill" [class.online]="panel.connected()">
-      <span class="dot" aria-hidden="true"></span>
+    <div class="conn-pill" [class.online]="panel.connected()">
+      <span class="conn-dot" aria-hidden="true"></span>
       {{ panel.connected() ? 'conectado' : 'reconectando' }}
     </div>
   </header>
 
   @if (panel.error(); as error) {
-    <p class="banner error" role="alert">{{ error }}</p>
+    <p class="banner error" role="alert">No pude hablar con el daemon: {{ error }}</p>
   }
 
-  <section class="workspace">
-    <div class="device-stage">
+  <section class="workbench">
+    <div class="stage">
       <div class="stage-head">
-        <span class="live-label"><span class="pulse" aria-hidden="true"></span> device preview</span>
-        <span class="meta">modelo físico · CadQuery → Onshape</span>
+        <div>
+          <p class="stage-title">Vista del dispositivo</p>
+          <p class="stage-sub">Carcasa CadQuery, pendiente de imprimir</p>
+        </div>
+        <span class="stage-tag" [attr.data-state]="stateClass()">{{ stateLabel() }}</span>
       </div>
-
       <div
-        class="viewport"
+        class="stage-canvas"
         (pointerdown)="viewer.startDrag($event)"
         (pointermove)="viewer.drag($event)"
         (pointerup)="viewer.endDrag($event)"
@@ -34,63 +39,44 @@
       >
         <ngt-canvas
           [shadows]="true"
-          [camera]="{ position: [9.5, 2.6, 23], fov: 35 }"
-          [lookAt]="[0, 0.2, 0]"
+          [camera]="{ position: [10.5, 4.8, 29.5], fov: 35 }"
+          [lookAt]="[0, 1.8, 0]"
         >
           <app-walkie-scene *canvasContent />
         </ngt-canvas>
-      </div>
-
-      <div class="stage-foot">
-        <span class="hint">arrastra para girar · doble clic para centrar</span>
-        <div class="legend" aria-label="leyenda del dispositivo">
-          <span><i class="swatch-led"></i> LED estado</span>
-          <span><i class="swatch-ptt"></i> PTT lateral</span>
-          <span><i class="swatch-grille"></i> altavoz</span>
-        </div>
+        <p class="drag-hint">Arrastra para girar, doble clic para centrar</p>
       </div>
     </div>
 
-    <div class="side">
-      <section class="state-card" aria-live="polite">
-        <div class="state-head">
-          <span class="state-badge">{{ stateLabel() }}</span>
-          @if (panel.state(); as state) {
-            <span class="meta">v{{ state.version }}</span>
-          }
+    <div class="deck">
+      <section class="status-block" aria-live="polite">
+        <div class="status-led" aria-hidden="true"></div>
+        <div class="status-copy">
+          <span class="status-kicker">Walkie está</span>
+          <strong class="status-word">{{ stateLabel() }}</strong>
         </div>
-        <div class="state-grid">
-          @if (panel.state(); as state) {
-            <div class="field">
-              <span class="label">modelo</span>
-              <strong>{{ state.model }}</strong>
-              <span class="hint">backend: {{ state.llm }}</span>
+        @if (panel.state(); as state) {
+          <dl class="status-facts">
+            <div>
+              <dt>Modelo</dt>
+              <dd>{{ state.model }}</dd>
             </div>
-            <div class="field">
-              <span class="label">idioma</span>
-              <strong>{{ state.language.toUpperCase() }}</strong>
-              <span class="hint">voz activa</span>
+            <div>
+              <dt>Backend</dt>
+              <dd>{{ state.llm }}</dd>
             </div>
-            <div class="field">
-              <span class="label">persona</span>
-              <strong>{{ state.persona }}</strong>
-              <span class="hint">{{ shortHash() }}</span>
+            <div>
+              <dt>Charla</dt>
+              <dd>{{ state.history_messages }} mensajes</dd>
             </div>
-            <div class="field">
-              <span class="label">historial</span>
-              <strong>{{ state.history_messages }}</strong>
-              <span class="hint">mensajes</span>
-            </div>
-          } @else {
-            <p class="empty">Esperando estado del daemon…</p>
-          }
-        </div>
+          </dl>
+        }
       </section>
 
-      <section class="controls">
+      <section class="controls" aria-label="Controles del walkie">
         <button
           type="button"
-          class="ptt"
+          class="ptt-big"
           [class.active]="pttActive()"
           (pointerdown)="pttDown($event)"
           (pointerup)="pttUp($event)"
@@ -100,37 +86,58 @@
           (keyup.space)="pttUp($event)"
           (contextmenu)="$event.preventDefault()"
         >
-          <span class="ptt-ring" aria-hidden="true"></span>
-          <span class="ptt-title">{{ pttActive() ? 'Grabando…' : 'Mantener para hablar' }}</span>
-          <span class="ptt-sub">PTT · push-to-talk</span>
+          <span class="ptt-symbol" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </span>
+          <span class="ptt-copy">
+            <strong>{{ pttActive() ? 'Grabando…' : 'Mantén pulsado para hablar' }}</strong>
+            <small>Botón lateral; suelta cuando termines</small>
+          </span>
         </button>
 
-        <div class="pad">
-          <button type="button" class="key" (click)="send('model')">
-            <span class="key-name">MODEL</span>
-            <span class="key-sub">siguiente slot</span>
+        <div class="knob-row">
+          <button
+            type="button"
+            class="dial-control"
+            (click)="send('lang')"
+            aria-label="Cambiar idioma"
+          >
+            <span class="dial-knob">{{ languageCode() }}</span>
+            <span class="dial-copy">
+              <strong>Idioma</strong>
+              <small>{{ languageName() }}, gira la rueda</small>
+            </span>
           </button>
-          <button type="button" class="key" (click)="send('lang')">
-            <span class="key-name">LANG</span>
-            <span class="key-sub">es / en</span>
-          </button>
-          <button type="button" class="key danger" (click)="send('reset')">
-            <span class="key-name">RESET</span>
-            <span class="key-sub">borrar charla</span>
+
+          <button type="button" class="reset-key" (click)="send('reset')">
+            <span class="reset-mark" aria-hidden="true">×</span>
+            <span class="reset-copy">
+              <strong>Reiniciar charla</strong>
+              <small>Borra el historial</small>
+            </span>
           </button>
         </div>
       </section>
 
-      <section class="transcript">
-        <article class="bubble user">
-          <span class="label">tú</span>
-          <p>{{ panel.state()?.last_transcript || '—' }}</p>
+      <section class="log" aria-label="Última conversación">
+        <article class="log-entry user">
+          <span class="log-tag">Tú</span>
+          <p>
+            {{ panel.state()?.last_transcript || 'Pulsa el botón lateral, habla y suéltalo.' }}
+          </p>
         </article>
-        <article class="bubble assistant">
-          <span class="label">walkie</span>
-          <p>{{ panel.state()?.last_reply || '—' }}</p>
+        <article class="log-entry walkie">
+          <span class="log-tag">Walkie</span>
+          <p>{{ panel.state()?.last_reply || 'Aquí aparecerá lo que responda.' }}</p>
         </article>
       </section>
+
+      @if (panel.state(); as state) {
+        <footer class="meta-strip">
+          <span>Persona {{ state.persona }} ({{ shortHash() }})</span>
+          <span>Versión {{ state.version }}</span>
+        </footer>
+      }
     </div>
   </section>
 </main>

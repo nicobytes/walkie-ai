@@ -30,30 +30,48 @@ class _FakeButton:
         self.closed = True
 
 
-def test_gpio_input_maps_all_buttons_and_release() -> None:
+class _FakeEncoder:
+    def __init__(self) -> None:
+        self.when_rotated: Callable[[], None] | None = None
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_gpio_input_maps_buttons_ptt_release_and_rotary_encoder() -> None:
     buttons: dict[int, _FakeButton] = {}
+    encoder = _FakeEncoder()
 
     def factory(pin: int) -> Any:
         button = _FakeButton()
         buttons[pin] = button
         return button
 
+    def encoder_factory(pin_a: int, pin_b: int) -> Any:
+        assert (pin_a, pin_b) == (22, 24)
+        return encoder
+
     gpio = GpioInput(
         ptt_pin=17,
         model_pin=27,
         lang_pin=22,
+        lang_b_pin=24,
         reset_pin=5,
         button_factory=factory,
+        encoder_factory=encoder_factory,
     )
     events: list[InputEvent] = []
     gpio.start(events.append)
-    assert set(buttons) == {17, 27, 22, 5}
+    assert set(buttons) == {17, 27, 5}
 
     ptt = buttons[17]
     assert ptt.when_pressed is not None and ptt.when_released is not None
     ptt.when_pressed()
     ptt.when_released()
-    for pin, kind in ((27, "model"), (22, "lang"), (5, "reset")):
+    assert encoder.when_rotated is not None
+    encoder.when_rotated()
+    for pin, kind in ((27, "model"), (5, "reset")):
         handler = buttons[pin].when_pressed
         assert handler is not None
         handler()
@@ -61,12 +79,13 @@ def test_gpio_input_maps_all_buttons_and_release() -> None:
     assert [event.kind for event in events] == [
         "ptt_press",
         "ptt_release",
-        "model",
         "lang",
+        "model",
         "reset",
     ]
     gpio.stop()
     assert all(button.closed for button in buttons.values())
+    assert encoder.closed
 
 
 class _FakeStrip:

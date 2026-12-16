@@ -68,7 +68,7 @@ specs/       objective, constraints, decisions (ADRs), 13 experiment cards, back
 tests/       L0 unit tests (no network, no models, no hardware)
 scripts/     build_persona, bench, replay, exp_e01/e03/e04, deploy_pi
 deploy/      systemd unit + Pi bootstrap draft
-hardware/    BOM, wiring, CadQuery case (STEP/STL exports, OpenSCAD mirror)
+hardware/    CadQuery fidget-walkie case (STEP/STL exports, print plates)
 panel/       Angular LAN admin panel + Angular Three 3D walkie preview (real STL)
 docs/        architecture.md
 ```

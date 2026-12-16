@@ -44,10 +44,13 @@ panel:
   port: 8765
 
 # Draft pin map for the Pi 5 — finalised by experiment E10.
+# Fidget layout: side PTT, rotary LANG encoder (A/B), RESET button; green
+# MODEL button is kept for future slots.
 gpio:
   ptt: 17
   model: 27
-  lang: 22
+  lang: 22       # rotary encoder A (LANG)
+  lang_b: 24     # rotary encoder B (LANG)
   reset: 5
   led: 18
 

@@ -74,6 +74,7 @@ class GpioConfig:
     ptt: int = 17
     model: int = 27
     lang: int = 22
+    lang_b: int = 24
     reset: int = 5
     led: int = 18
 
@@ -259,10 +260,11 @@ def load_app(path: Path) -> AppConfig:
         ptt=int(raw_gpio.get("ptt", 17)),
         model=int(raw_gpio.get("model", 27)),
         lang=int(raw_gpio.get("lang", 22)),
+        lang_b=int(raw_gpio.get("lang_b", 24)),
         reset=int(raw_gpio.get("reset", 5)),
         led=int(raw_gpio.get("led", 18)),
     )
-    for field_name in ("ptt", "model", "lang", "reset", "led"):
+    for field_name in ("ptt", "model", "lang", "lang_b", "reset", "led"):
         if getattr(gpio, field_name) < 0:
             raise ConfigError(f"{path}: gpio.{field_name} must be >= 0")
 

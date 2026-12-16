@@ -69,6 +69,7 @@ def _make_io(config: Config) -> tuple[InputBackend, StatusLed]:
                 ptt_pin=pins.ptt,
                 model_pin=pins.model,
                 lang_pin=pins.lang,
+                lang_b_pin=pins.lang_b,
                 reset_pin=pins.reset,
             ),
             GpioLed(pin=pins.led),
