@@ -20,6 +20,7 @@ from walkie.audio.device import DeviceAudio
 from walkie.audio.null import NullAudio
 from walkie.audio.stt import MockSTT, MoonshineSTT, STTBackend
 from walkie.audio.tts import MockTTS, MoonshineTTS, TTSBackend
+from walkie.audio.whisper import WhisperSTT
 from walkie.config import Config, load_config
 from walkie.hw.keyboard import KeyboardInput
 from walkie.llm.backend import LLMBackend
@@ -106,10 +107,18 @@ def _build_real_app(config: Config, runtime: str = "litert_http") -> WalkieApp:
     else:
         raise SystemExit(f"audio backend {config.app.audio.backend!r} is not implemented (M1)")
 
-    stt: STTBackend = MoonshineSTT(
-        languages=tuple(lang.stt for lang in config.app.languages),
-        keyterms={lang.code: lang.keyterms for lang in config.app.languages},
-    )
+    stt: STTBackend
+    if config.app.stt_config.backend == "whisper":
+        stt = WhisperSTT(
+            model_size=config.app.stt_config.model,
+            compute_type=config.app.stt_config.compute_type,
+            beam_size=config.app.stt_config.beam_size,
+        )
+    else:
+        stt = MoonshineSTT(
+            languages=tuple(lang.stt for lang in config.app.languages),
+            keyterms={lang.code: lang.keyterms for lang in config.app.languages},
+        )
     tts: TTSBackend = MoonshineTTS(
         voices={lang.code: lang.tts for lang in config.app.languages},
         voice_ids={lang.code: lang.voice for lang in config.app.languages if lang.voice},

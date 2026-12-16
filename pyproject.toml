@@ -15,6 +15,7 @@ voice = [
     "litert-lm>=0.20",
     "litert-lm-api>=0.20",
     "moonshine-voice>=0.1",
+    "faster-whisper>=1.2",
     "sounddevice>=0.5",
     "psutil>=6.0",
 ]

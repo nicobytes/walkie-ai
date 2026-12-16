@@ -31,6 +31,13 @@ audio:
 input:
   backend: keyboard      # keyboard (dev) | web (panel button) | gpio (Pi)
 
+# First prototype: Gemma 4 E2B + Whisper (multilingual STT, arbitrary words).
+stt:
+  backend: whisper       # moonshine | whisper
+  model: small           # faster-whisper: tiny | base | small
+  compute_type: int8
+  beam_size: 1
+
 panel:
   enabled: true
   host: 127.0.0.1

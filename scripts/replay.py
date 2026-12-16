@@ -19,8 +19,9 @@ if str(REPO_ROOT) not in sys.path:
 
 from walkie.audio.chunker import StreamingChunker  # noqa: E402
 from walkie.audio.resample import resample_audio  # noqa: E402
-from walkie.audio.stt import MoonshineSTT  # noqa: E402
+from walkie.audio.stt import MoonshineSTT, STTBackend  # noqa: E402
 from walkie.audio.tts import MoonshineTTS  # noqa: E402
+from walkie.audio.whisper import WhisperSTT  # noqa: E402
 from walkie.config import load_config  # noqa: E402
 from walkie.llm.litert_http import LitertHttpBackend  # noqa: E402
 
@@ -68,7 +69,18 @@ def run_replay(
         )
 
     samples, sample_rate = read_wav(wav_path)
-    stt = MoonshineSTT(languages=tuple(lang.stt for lang in config.app.languages))
+    stt: STTBackend
+    if config.app.stt_config.backend == "whisper":
+        stt = WhisperSTT(
+            model_size=config.app.stt_config.model,
+            compute_type=config.app.stt_config.compute_type,
+            beam_size=config.app.stt_config.beam_size,
+        )
+    else:
+        stt = MoonshineSTT(
+            languages=tuple(lang.stt for lang in config.app.languages),
+            keyterms={lang.code: lang.keyterms for lang in config.app.languages},
+        )
     tts = MoonshineTTS(
         voices={lang.code: lang.tts for lang in config.app.languages},
         voice_ids={lang.code: lang.voice for lang in config.app.languages if lang.voice},

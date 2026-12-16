@@ -30,7 +30,9 @@ def test_real_config_loads():
     assert config.app.default_language == "es"
     assert config.app.default_model == "gemma4-e2b"
     assert config.models.get("gemma4-e2b").runtime == "litert_http"
-    assert len(config.models.slots) == 3
+    assert len(config.models.slots) == 1
+    assert config.app.stt_config.backend == "whisper"
+    assert config.app.stt_config.model == "small"
     assert config.persona.id == "walkie-companion"
     assert config.app.gpio.ptt == 17
     assert config.app.panel.port == 8765

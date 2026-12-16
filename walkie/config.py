@@ -17,6 +17,7 @@ from walkie.persona import Persona, load_persona
 VALID_AUDIO_BACKENDS = {"null", "device"}
 VALID_INPUT_BACKENDS = {"keyboard", "web", "gpio"}
 VALID_LLM_BACKENDS = {"mock", "litert_http", "litert_session", "onnx_genai", "llama_cpp"}
+VALID_STT_BACKENDS = {"moonshine", "whisper"}
 VALID_SPEED_CLASSES = {"fast", "normal", "deep"}
 
 
@@ -54,6 +55,14 @@ class InputConfig:
 
 
 @dataclass(frozen=True)
+class SttConfig:
+    backend: str = "moonshine"
+    model: str = "small"
+    compute_type: str = "int8"
+    beam_size: int = 1
+
+
+@dataclass(frozen=True)
 class PanelConfig:
     enabled: bool = True
     host: str = "127.0.0.1"
@@ -76,6 +85,7 @@ class AppConfig:
     limits: Limits
     audio: AudioConfig
     input: InputConfig
+    stt_config: SttConfig
     panel: PanelConfig
     gpio: GpioConfig
     llm_backend: str
@@ -223,6 +233,18 @@ def load_app(path: Path) -> AppConfig:
     if input_config.backend not in VALID_INPUT_BACKENDS:
         raise ConfigError(f"{path}: input.backend {input_config.backend!r} is invalid")
 
+    raw_stt = _mapping(data, "stt")
+    stt_config = SttConfig(
+        backend=str(raw_stt.get("backend", "moonshine")),
+        model=str(raw_stt.get("model", "small")),
+        compute_type=str(raw_stt.get("compute_type", "int8")),
+        beam_size=int(raw_stt.get("beam_size", 1)),
+    )
+    if stt_config.backend not in VALID_STT_BACKENDS:
+        raise ConfigError(f"{path}: stt.backend {stt_config.backend!r} is invalid")
+    if stt_config.beam_size <= 0:
+        raise ConfigError(f"{path}: stt.beam_size must be positive")
+
     raw_panel = _mapping(data, "panel")
     panel = PanelConfig(
         enabled=bool(raw_panel.get("enabled", True)),
@@ -261,6 +283,7 @@ def load_app(path: Path) -> AppConfig:
         limits=limits,
         audio=audio,
         input=input_config,
+        stt_config=stt_config,
         panel=panel,
         gpio=gpio,
         llm_backend=llm_backend,

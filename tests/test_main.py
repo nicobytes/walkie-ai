@@ -39,7 +39,7 @@ def test_build_app_litert_http_wires_real_backends():
     assert app.llm.model == config.models.get(config.app.default_model).model
     assert app.llm.port == config.app.llm_port
     assert isinstance(app.audio, DeviceAudio)
-    assert app.stt.name == "moonshine"
+    assert app.stt.name == "whisper"
     assert app.tts.name == "moonshine"
 
 

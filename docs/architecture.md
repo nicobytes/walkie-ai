@@ -48,6 +48,8 @@ Every external dependency is a `Protocol` in its own module:
 | Input | `hw/gpio.py` (M4), `hw/web.py` (M1) | `hw/keyboard.py` (terminal keys) |
 | Audio I/O | `audio/device.py` via `sounddevice` (M1) | `audio/null.py` |
 | STT | Moonshine (M1) | `audio/stt.py::MockSTT` |
+| STT (prototype) | `audio/whisper.py::WhisperSTT` (faster-whisper small int8) | `audio/stt.py::MockSTT` |
+| STT (alt) | `audio/stt.py::MoonshineSTT` | |
 | TTS | moonshine-voice (M1/M2) | `audio/tts.py::MockTTS` |
 | LLM | LiteRT-LM / ONNX GenAI (M1/M3) | `llm/mock.py::MockBackend` |
 

@@ -1,21 +1,16 @@
 # Model slots cycled by the physical MODEL button.
 #
+# First prototype scope: one Gemma slot only (Gemma 4 E2B via LiteRT-LM).
+# Gemma 4 E4B fits 8 GB RAM (~3.1 GB peak) but decodes at ~3.2 tok/s on Pi 5,
+# ~3x slower than E2B (~9 tok/s), so E2B is the real-time default. Phi-4-mini
+# deep mode is parked until E06/E07/E08 on the Pi; add slots back when measured.
+#
 # runtime: mock | litert_http | litert_session | onnx_genai | llama_cpp
 # speed_class: fast | normal | deep
 # color: status LED colour while the slot is selected (hex RGB)
 # warm: keep the worker loaded when idle (honours the 8 GB RAM budget)
-#
-# Sizes and speeds are estimates until experiment E08 measures them on the Pi.
 
 slots:
-  - id: gemma3-1b
-    runtime: litert_http
-    model: gemma3-1b
-    size_gb: 0.6
-    speed_class: fast
-    color: "#4ade80"
-    warm: true
-
   - id: gemma4-e2b
     runtime: litert_http
     model: gemma4-e2b
@@ -23,11 +18,3 @@ slots:
     speed_class: normal
     color: "#60a5fa"
     warm: true
-
-  - id: phi4-mini
-    runtime: onnx_genai
-    model: phi4-mini-int4
-    size_gb: 2.5
-    speed_class: deep
-    color: "#c084fc"
-    warm: false

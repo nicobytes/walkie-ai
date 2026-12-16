@@ -100,14 +100,10 @@ def test_history_is_trimmed_to_limit():
     assert len(app.history) == 2
 
 
-def test_model_button_rotates_slots_only_when_idle():
+def test_model_button_keeps_single_prototype_slot():
     app, _ = _build()
     assert app.current_model.id == "gemma4-e2b"
 
-    app.handle(InputEvent("model"))
-    assert app.current_model.id == "phi4-mini"
-    app.handle(InputEvent("model"))
-    assert app.current_model.id == "gemma3-1b"
     app.handle(InputEvent("model"))
     assert app.current_model.id == "gemma4-e2b"
 

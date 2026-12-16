@@ -9,17 +9,20 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 ```
 
 - **No UI on the device:** 4 buttons (PTT, MODEL, LANG, RESET) + 1 RGB LED + audio cues.
-- **Model slots:** `gemma3-1b` / `gemma4-e2b` via LiteRT-LM, `phi4-mini` via ONNX Runtime GenAI.
+- **First prototype model:** `gemma4-e2b` via LiteRT-LM (Gemma 4 E2B is the
+  real-time fit for Pi 5 8 GB; E4B fits RAM but is ~3x slower on CPU) and
+  `Whisper small` (faster-whisper int8) for multilingual STT. Phi-4-mini deep
+  mode is parked until E06–E08.
 - **Persona in code:** edit `config/persona.yaml`, `just build`, `just deploy`.
 - **English + Spanish** voice conversation, half-duplex.
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
-> **Status: M0–M3 done (Mac; ONNX/llama.cpp backends pending validation on Pi);
-> Phase 1 (Pi) pending — see [`docs/handoff-phase1.md`](docs/handoff-phase1.md).**
-> `litert_http`/`litert_session`/`onnx_genai`/`llama_cpp` LLM backends,
-> `sounddevice` audio, Moonshine STT/TTS (selectable voice), sentence-streaming
-> TTS with overlap/barge-in, Angular LAN panel, replay script, working `bench.py`
-> and mock mode exist.
+> **Status: M0–M3 + first prototype (Mac; validated on Pi pending Phase 1) — see
+> [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Prototype runs
+> **Gemma 4 E2B via `litert_http` + Whisper small STT + Moonshine/Kokoro TTS**,
+> with `sounddevice` audio, sentence-streaming TTS with overlap/barge-in,
+> Angular Three LAN panel, replay script, working `bench.py` and mock mode.
+> `litert_session`/`onnx_genai`/`llama_cpp` backends remain available for E06–E08.
 
 ## Quickstart (laptop, mock mode)
 
