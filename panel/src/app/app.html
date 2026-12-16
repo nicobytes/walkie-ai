@@ -1,0 +1,99 @@
+<main class="shell" [attr.data-state]="stateClass()">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>walkie<span>-ai</span></h1>
+        <p class="subtitle">panel LAN · instrumento, no producto</p>
+      </div>
+    </div>
+    <div class="status-pill" [class.online]="panel.connected()">
+      <span class="dot" aria-hidden="true"></span>
+      {{ panel.connected() ? 'conectado' : 'reconectando' }}
+    </div>
+  </header>
+
+  @if (panel.error(); as error) {
+    <p class="banner error" role="alert">{{ error }}</p>
+  }
+
+  <section class="state-card" aria-live="polite">
+    <div class="state-head">
+      <span class="state-badge">{{ stateLabel() }}</span>
+      @if (panel.state(); as state) {
+        <span class="meta">v{{ state.version }}</span>
+      }
+    </div>
+    <div class="state-grid">
+      @if (panel.state(); as state) {
+        <div class="field">
+          <span class="label">modelo</span>
+          <strong>{{ state.model }}</strong>
+          <span class="hint">{{ state.runtime }}</span>
+        </div>
+        <div class="field">
+          <span class="label">idioma</span>
+          <strong>{{ state.language.toUpperCase() }}</strong>
+          <span class="hint">voz activa</span>
+        </div>
+        <div class="field">
+          <span class="label">persona</span>
+          <strong>{{ state.persona }}</strong>
+          <span class="hint">{{ shortHash() }}</span>
+        </div>
+        <div class="field">
+          <span class="label">historial</span>
+          <strong>{{ state.history_messages }}</strong>
+          <span class="hint">mensajes</span>
+        </div>
+      } @else {
+        <p class="empty">Esperando estado del daemon…</p>
+      }
+    </div>
+  </section>
+
+  <section class="controls">
+    <button
+      type="button"
+      class="ptt"
+      [class.active]="pttActive()"
+      (pointerdown)="pttDown($event)"
+      (pointerup)="pttUp($event)"
+      (pointercancel)="pttUp($event)"
+      (lostpointercapture)="pttUp($event)"
+      (keydown.space)="pttDown($event)"
+      (keyup.space)="pttUp($event)"
+      (contextmenu)="$event.preventDefault()"
+    >
+      <span class="ptt-ring" aria-hidden="true"></span>
+      <span class="ptt-title">{{ pttActive() ? 'Grabando…' : 'Mantener para hablar' }}</span>
+      <span class="ptt-sub">PTT · push-to-talk</span>
+    </button>
+
+    <div class="pad">
+      <button type="button" class="key" (click)="send('model')">
+        <span class="key-name">MODEL</span>
+        <span class="key-sub">siguiente slot</span>
+      </button>
+      <button type="button" class="key" (click)="send('lang')">
+        <span class="key-name">LANG</span>
+        <span class="key-sub">es / en</span>
+      </button>
+      <button type="button" class="key danger" (click)="send('reset')">
+        <span class="key-name">RESET</span>
+        <span class="key-sub">borrar charla</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="transcript">
+    <article class="bubble user">
+      <span class="label">tú</span>
+      <p>{{ panel.state()?.last_transcript || '—' }}</p>
+    </article>
+    <article class="bubble assistant">
+      <span class="label">walkie</span>
+      <p>{{ panel.state()?.last_reply || '—' }}</p>
+    </article>
+  </section>
+</main>

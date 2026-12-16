@@ -68,11 +68,12 @@ backend that is not implemented yet (web input, gpio, session/onnx runtimes).
 
 ## Panel
 
-`walkie/api/app.py` is a small FastAPI app with `GET /api/health` and
-`GET /api/state` (M0, read-only). It is started only when `--dev` or panel is
-enabled in config; `--prod` always disables it. The Angular client lives in
-`panel/` and is scaffolded in M1. The panel is an instrument, never a
-requirement for the device to work.
+`walkie/api/app.py` is a small FastAPI app with `GET /api/health`,
+`GET /api/state`, `GET /api/events` (SSE snapshot stream) and `POST /api/input`
+(button pad). It is started only when `--dev` or panel is enabled in config;
+`--prod` always disables it. The Angular client lives in `panel/` (built to
+`panel/dist` on the Mac and served as static files by the daemon). The panel
+is an instrument, never a requirement for the device to work.
 
 ## Persona build
 

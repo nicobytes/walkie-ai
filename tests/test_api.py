@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from walkie import __version__
@@ -34,3 +36,10 @@ def test_input_endpoint_is_disabled_without_submit_callback():
     client = TestClient(create_app(lambda: {"state": "idle"}))
     response = client.post("/api/input", json={"kind": "ptt_press"})
     assert response.status_code == 503
+
+
+def test_static_panel_is_served_when_built(tmp_path: Path):
+    (tmp_path / "index.html").write_text("<h1>panel</h1>", encoding="utf-8")
+    client = TestClient(create_app(lambda: {"state": "idle"}, static_dir=tmp_path))
+    assert client.get("/").text == "<h1>panel</h1>"
+    assert client.get("/api/health").status_code == 200

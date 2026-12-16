@@ -14,12 +14,11 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 - **English + Spanish** voice conversation, half-duplex.
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
-> **Status: M0 boilerplate + Phase 0 experiments (E01–E04) done; M1 daemon
-> backends + M2 streaming/TTS pipeline done (Mac); Angular panel + Phase 1 (Pi)
-> pending — see [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Real
-> `litert_http` LLM, `sounddevice` audio, Moonshine STT/TTS (selectable voice),
-> sentence-streaming TTS with overlap/barge-in, replay script, panel input/SSE
-> API and mock mode exist.
+> **Status: M0 + M1 + M2 done (Mac); Phase 1 (Pi) pending — see
+> [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Real `litert_http` LLM,
+> `sounddevice` audio, Moonshine STT/TTS (selectable voice), sentence-streaming
+> TTS with overlap/barge-in, Angular LAN panel, replay script and mock mode
+> exist.
 
 ## Quickstart (laptop, mock mode)
 

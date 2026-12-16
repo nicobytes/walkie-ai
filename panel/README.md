@@ -10,6 +10,18 @@ drive the device from a laptop or phone browser.
 - Out of scope: it is never displayed on the device and must not be required for
   the walkie to work. `--prod` / `--no-panel` disables it completely.
 
+## Run
+
+```bash
+# Production build served by the daemon on :8765
+just panel-build
+just dev            # mock mode, or: just dev-real
+
+# Dev server with live reload on :4200 (proxies /api to :8765)
+just dev            # in one terminal (or mock)
+just panel-dev      # in another terminal
+```
+
 ## Planned scope
 
 | Milestone | What the panel does |

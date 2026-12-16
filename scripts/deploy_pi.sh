@@ -22,7 +22,6 @@ rsync -az --delete \
     --exclude '.pytest_cache' \
     --exclude '.ruff_cache' \
     --exclude 'panel/node_modules' \
-    --exclude 'panel/dist' \
     "${PROJECT_DIR}/" "${PI_HOST}:${REMOTE_DIR}/"
 
 echo "[deploy] restarting walkie-ai.service"

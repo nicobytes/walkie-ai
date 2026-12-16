@@ -134,10 +134,20 @@ def build_app(config: Config, backend: str | None) -> WalkieApp:
     )
 
 
+def _panel_dist_dir() -> Path | None:
+    for candidate in (
+        _repo_root() / "panel" / "dist" / "browser",
+        _repo_root() / "panel" / "dist",
+    ):
+        if (candidate / "index.html").is_file():
+            return candidate
+    return None
+
+
 def _start_panel(app: WalkieApp, host: str, port: int) -> threading.Thread:
     server = uvicorn.Server(
         uvicorn.Config(
-            create_app(app.snapshot, app.submit),
+            create_app(app.snapshot, app.submit, static_dir=_panel_dist_dir()),
             host=host,
             port=port,
             log_level="warning",

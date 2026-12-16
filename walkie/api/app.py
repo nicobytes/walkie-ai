@@ -10,10 +10,12 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from walkie import __version__
@@ -29,6 +31,7 @@ def create_app(
     submit_input: Callable[[InputEvent], None] | None = None,
     *,
     poll_interval_s: float = 0.25,
+    static_dir: Path | None = None,
 ) -> FastAPI:
     app = FastAPI(title="walkie-ai panel", version=__version__, docs_url=None, redoc_url=None)
 
@@ -73,5 +76,8 @@ def create_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    if static_dir is not None and (static_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=static_dir, html=True), name="panel")
 
     return app

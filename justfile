@@ -40,6 +40,14 @@ build:
 bench:
     {{run}} python scripts/bench.py --list
 
+# Build the Angular LAN panel (static files served by the daemon).
+panel-build:
+    cd panel && npm run build
+
+# Run the Angular panel dev server on :4200 proxied to the daemon on :8765.
+panel-dev:
+    cd panel && npm start
+
 # Replay a WAV through STT -> streaming LLM -> sentence TTS with timings.
 replay file:
     {{run}} python scripts/replay.py {{file}}
