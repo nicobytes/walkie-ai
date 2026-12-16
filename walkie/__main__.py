@@ -21,8 +21,11 @@ from walkie.audio.null import NullAudio
 from walkie.audio.stt import MockSTT, MoonshineSTT, STTBackend
 from walkie.audio.tts import MockTTS, MoonshineTTS, TTSBackend
 from walkie.audio.whisper import WhisperSTT
-from walkie.config import Config, load_config
+from walkie.config import Config, ModelSlot, load_config
+from walkie.hw.base import InputBackend
+from walkie.hw.gpio import GpioInput
 from walkie.hw.keyboard import KeyboardInput
+from walkie.hw.led import GpioLed, NullLed, StatusLed
 from walkie.llm.backend import LLMBackend
 from walkie.llm.litert_http import LitertHttpBackend
 from walkie.llm.litert_session import LitertSessionBackend
@@ -56,8 +59,29 @@ def _env_device(name: str) -> int | str | None:
     return int(raw) if raw.isdigit() else raw
 
 
-def _make_llm_backend(config: Config, runtime: str) -> LLMBackend:
-    slot = config.models.get(config.app.default_model)
+def _make_io(config: Config) -> tuple[InputBackend, StatusLed]:
+    if config.app.input.backend == "keyboard":
+        return KeyboardInput(), NullLed()
+    if config.app.input.backend == "gpio":
+        pins = config.app.gpio
+        return (
+            GpioInput(
+                ptt_pin=pins.ptt,
+                model_pin=pins.model,
+                lang_pin=pins.lang,
+                reset_pin=pins.reset,
+            ),
+            GpioLed(pin=pins.led),
+        )
+    raise SystemExit(
+        f"input backend {config.app.input.backend!r} is not implemented yet; "
+        "use 'keyboard' or 'gpio'"
+    )
+
+
+def _make_llm_backend(config: Config, runtime: str, slot: ModelSlot | None = None) -> LLMBackend:
+    if slot is None:
+        slot = config.models.get(config.app.default_model)
     max_tokens = config.app.limits.max_answer_tokens
     if runtime == "litert_http":
         return LitertHttpBackend(
@@ -87,13 +111,13 @@ def _make_llm_backend(config: Config, runtime: str) -> LLMBackend:
 
 
 def _build_real_app(config: Config, runtime: str = "litert_http") -> WalkieApp:
-    if config.app.input.backend != "keyboard":
-        raise SystemExit(
-            f"input backend {config.app.input.backend!r} is not implemented yet (M1/M4); "
-            "use 'keyboard' meanwhile"
-        )
+    input_backend, led = _make_io(config)
+    slot = config.models.get(config.app.default_model)
 
-    llm = _make_llm_backend(config, runtime)
+    def factory(next_slot: ModelSlot) -> LLMBackend:
+        return _make_llm_backend(config, runtime, next_slot)
+
+    llm = factory(slot)
 
     audio: AudioIO
     if config.app.audio.backend == "device":
@@ -130,11 +154,13 @@ def _build_real_app(config: Config, runtime: str = "litert_http") -> WalkieApp:
         config.app,
         config.models,
         config.persona,
-        input_backend=KeyboardInput(),
+        input_backend=input_backend,
         audio=audio,
         stt=stt,
         tts=tts,
         llm=llm,
+        led=led,
+        backend_factory=factory,
     )
 
 
@@ -154,20 +180,17 @@ def build_app(config: Config, backend: str | None) -> WalkieApp:
             f"of {sorted(REAL_LLM_BACKENDS)}"
         )
 
-    if config.app.input.backend != "keyboard":
-        raise SystemExit(
-            f"input backend {config.app.input.backend!r} is not implemented yet (M1/M4)"
-        )
-
+    input_backend, led = _make_io(config)
     return WalkieApp(
         config.app,
         config.models,
         config.persona,
-        input_backend=KeyboardInput(),
+        input_backend=input_backend,
         audio=NullAudio(sample_rate=config.app.audio.sample_rate),
         stt=MockSTT(),
         tts=MockTTS(sample_rate=config.app.audio.sample_rate),
         llm=MockBackend(),
+        led=led,
     )
 
 

@@ -6,6 +6,7 @@ import logging
 import queue
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,7 +19,9 @@ from walkie.audio.stt import STTBackend
 from walkie.audio.tts import TTSBackend
 from walkie.config import AppConfig, ModelsConfig, ModelSlot
 from walkie.hw.base import InputBackend, InputEvent
+from walkie.hw.led import STATE_COLORS, NullLed, StatusLed
 from walkie.llm.backend import LLMBackend
+from walkie.manager import ModelManager
 from walkie.persona import Persona, greeting_for, persona_hash
 from walkie.states import Event, Machine, State
 
@@ -58,6 +61,9 @@ class WalkieApp:
         stt: STTBackend,
         tts: TTSBackend,
         llm: LLMBackend,
+        led: StatusLed | None = None,
+        backend_factory: Callable[[ModelSlot], LLMBackend] | None = None,
+        available_gb: Callable[[], float] | None = None,
     ) -> None:
         self.config = config
         self.models = models
@@ -67,6 +73,13 @@ class WalkieApp:
         self.stt = stt
         self.tts = tts
         self.llm = llm
+        self.led: StatusLed = led if led is not None else NullLed()
+        self._backend_factory = backend_factory
+        self._model_manager = (
+            ModelManager(backend_factory, available_gb=available_gb)
+            if backend_factory is not None
+            else None
+        )
 
         self.machine = Machine()
         self.persona_hash = persona_hash(persona)
@@ -74,8 +87,8 @@ class WalkieApp:
         self.last_transcript = ""
         self.last_reply = ""
 
-        self._model_index = self._index_of_model(config.default_model)
-        self._lang_index = self._index_of_language(config.default_language)
+        self._model_index: int = self._index_of_model(config.default_model)
+        self._lang_index: int = self._index_of_language(config.default_language)
         self._queue: queue.Queue[InputEvent] = queue.Queue()
         self._lock = threading.RLock()
         self._idle_cond = threading.Condition(self._lock)
@@ -114,6 +127,7 @@ class WalkieApp:
         self.llm.load()
         self.stt.load()
         self.tts.load()
+        self._update_led()
         self.input.start(self.submit)
         log.info(
             "walkie-ai %s ready: model=%s language=%s persona=%s (%s)",
@@ -185,8 +199,21 @@ class WalkieApp:
                     transition.after.value,
                     event.value,
                 )
+                self._update_led()
             else:
                 log.debug("ignored %s in state %s", event.value, transition.before.value)
+
+    def _led_color(self) -> str:
+        state = self.state
+        if state is State.IDLE:
+            return self.current_model.color
+        return STATE_COLORS.get(state.value, self.current_model.color)
+
+    def _update_led(self) -> None:
+        try:
+            self.led.set_color(self._led_color())
+        except Exception as exc:
+            log.warning("LED update failed: %s", exc)
 
     def _advance_for_turn(self, turn: _Turn, event: Event) -> None:
         with self._lock:
@@ -233,11 +260,37 @@ class WalkieApp:
     def _on_model(self) -> None:
         if self.state is not State.IDLE:
             return
-        self._model_index = (self._model_index + 1) % len(self.models.slots)
-        slot = self.current_model
-        # Selection only in M1. Runtime swap (stop worker -> start new worker)
-        # arrives with the model manager in M5.
-        log.info("model selected: %s (runtime=%s; swap lands in M5)", slot.id, slot.runtime)
+        if len(self.models.slots) <= 1:
+            log.info("model button ignored: only one slot configured")
+            return
+        next_index: int = (self._model_index + 1) % len(self.models.slots)
+        slot = self.models.slots[next_index]
+        if self._model_manager is None:
+            # Selection only (single-slot prototype or tests without a factory).
+            self._model_index = next_index
+            self._update_led()
+            log.info("model selected: %s (runtime=%s)", slot.id, slot.runtime)
+            return
+        self._advance(Event.SWAP_REQUEST)
+        try:
+            self._speak_swap_notice(slot)
+            manager = self._model_manager
+            new_backend = manager.swap(self.llm, slot)
+            self.llm = new_backend
+            self._model_index = next_index
+            log.info("model swapped: %s (runtime=%s)", slot.id, slot.runtime)
+            self._advance(Event.SWAP_DONE)
+        except Exception:
+            log.exception("model swap to %s failed", slot.id)
+            self._advance(Event.FAIL)
+
+    def _speak_swap_notice(self, slot: ModelSlot) -> None:
+        text = f"Cambiando a {slot.id}." if self.language == "es" else f"Switching to {slot.id}."
+        try:
+            output, sample_rate = self.tts.synthesize(text, self.language)
+            self.audio.play(output, sample_rate)
+        except Exception as exc:
+            log.warning("could not play swap notice: %s", exc)
 
     def _on_lang(self) -> None:
         if self.state is not State.IDLE:

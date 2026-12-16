@@ -45,7 +45,8 @@ Every external dependency is a `Protocol` in its own module:
 
 | Axis | Real implementation | Mock / dev implementation |
 |---|---|---|
-| Input | `hw/gpio.py` (M4), `hw/web.py` (M1) | `hw/keyboard.py` (terminal keys) |
+| Input | `hw/gpio.py` (4 buttons, pending E10), `hw/web.py` (M7) | `hw/keyboard.py` (terminal keys) |
+| LED | `hw/led.py::GpioLed` (WS2812, pending E10) | `hw/led.py::NullLed` |
 | Audio I/O | `audio/device.py` via `sounddevice` (M1) | `audio/null.py` |
 | STT | Moonshine (M1) | `audio/stt.py::MockSTT` |
 | STT (prototype) | `audio/whisper.py::WhisperSTT` (faster-whisper small int8) | `audio/stt.py::MockSTT` |

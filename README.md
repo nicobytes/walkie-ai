@@ -17,11 +17,13 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 - **English + Spanish** voice conversation, half-duplex.
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
-> **Status: M0–M3 + first prototype (Mac; validated on Pi pending Phase 1) — see
-> [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Prototype runs
-> **Gemma 4 E2B via `litert_http` + Whisper small STT + Moonshine/Kokoro TTS**,
-> with `sounddevice` audio, sentence-streaming TTS with overlap/barge-in,
-> Angular Three LAN panel, replay script, working `bench.py` and mock mode.
+> **Status: M0–M3 + first prototype (Mac; GPIO/LED validation on Pi pending
+> E10; Phase 1 pending) — see [`docs/runbook-phase1.md`](docs/runbook-phase1.md).**
+> Prototype runs **Gemma 4 E2B via `litert_http` + Whisper small STT +
+> Moonshine/Kokoro TTS**, with `sounddevice` audio, sentence-streaming TTS with
+> overlap/barge-in, Angular Three LAN panel, replay script, working `bench.py`
+> and mock mode. M4/M5 code exists (`hw/gpio.py`, `hw/led.py`, `manager.py`
+> stop-then-start swap + RAM guard + spoken notice) with simulated tests.
 > `litert_session`/`onnx_genai`/`llama_cpp` backends remain available for E06–E08.
 
 ## Quickstart (laptop, mock mode)

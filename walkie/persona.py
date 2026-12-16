@@ -73,8 +73,7 @@ def load_persona(path: Path) -> Persona:
     if not isinstance(raw_greeting, dict):
         raise PersonaError(f"{path}: 'greeting' must be a mapping of language -> text")
     greeting = {
-        str(key): str(value)
-        for key, value in cast(dict[object, object], raw_greeting).items()
+        str(key): str(value) for key, value in cast(dict[object, object], raw_greeting).items()
     }
 
     return Persona(
