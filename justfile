@@ -24,13 +24,19 @@ check: test typecheck
     {{run}} ruff check walkie tests scripts
     {{run}} python scripts/build_persona.py --check
 
-# Daemon + panel on localhost:8765. mode: mock | config | litert_http
-dev mode="mock":
+# One-shot local loop: regenerate CAD/STL exports, build the Angular panel
+# (real STL preview), then start daemon + panel on http://127.0.0.1:8765.
+# mode: mock | config | litert_session | litert_http | ...
+dev mode="mock": cad panel-build
     {{run}} python -m walkie --dev --backend {{mode}}
 
-# Daemon + panel with real litert_http + device audio + Moonshine (Mac).
-dev-real:
+# Same as `dev` but with real litert_http + device audio + Moonshine (Mac).
+dev-real: cad panel-build
     {{run}} python -m walkie --dev --backend litert_http
+
+# Start the daemon without regenerating assets (faster restart).
+dev-only mode="mock":
+    {{run}} python -m walkie --dev --backend {{mode}}
 
 # Compile config/persona.yaml into build/persona.json (versioned artifact).
 build:

@@ -18,13 +18,13 @@ drive the device from a laptop or phone browser.
 ## Run
 
 ```bash
-# Production build served by the daemon on :8765
-just panel-build
-just dev            # mock mode, or: just dev-real
+# One-shot: regenerate CAD STLs + build panel + serve on :8765
+just dev            # mock; or: just dev-real
+just dev-only       # skip the CAD/panel rebuild on restart
 
-# Dev server with live reload on :4200 (proxies /api to :8765)
-just dev            # in one terminal (or mock)
-just panel-dev      # in another terminal
+# Only the panel pieces
+just panel-build    # build static files from public/ + src/
+just panel-dev      # live-reload dev server on :4200 (proxies /api to :8765)
 ```
 
 ## Planned scope
