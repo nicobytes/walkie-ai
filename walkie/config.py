@@ -54,7 +54,7 @@ class InputConfig:
 class PanelConfig:
     enabled: bool = True
     host: str = "127.0.0.1"
-    port: int = 8080
+    port: int = 8765
 
 
 @dataclass(frozen=True)
@@ -199,7 +199,7 @@ def load_app(path: Path) -> AppConfig:
     panel = PanelConfig(
         enabled=bool(raw_panel.get("enabled", True)),
         host=str(raw_panel.get("host", "127.0.0.1")),
-        port=int(raw_panel.get("port", 8080)),
+        port=int(raw_panel.get("port", 8765)),
     )
     if not 1 <= panel.port <= 65535:
         raise ConfigError(f"{path}: panel.port must be between 1 and 65535")

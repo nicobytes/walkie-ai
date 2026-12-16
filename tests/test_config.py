@@ -31,6 +31,7 @@ def test_real_config_loads():
     assert len(config.models.slots) == 3
     assert config.persona.id == "walkie-companion"
     assert config.app.gpio.ptt == 17
+    assert config.app.panel.port == 8765
 
 
 def test_unknown_default_model_is_rejected(tmp_path):

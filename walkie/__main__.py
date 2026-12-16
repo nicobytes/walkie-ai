@@ -106,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--config-dir", default=None, help="directory with app/models/persona yaml")
     parser.add_argument("--no-panel", action="store_true", help="do not start the LAN panel")
+    parser.add_argument("--port", type=int, default=None, help="override panel HTTP port")
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -120,8 +121,11 @@ def main(argv: list[str] | None = None) -> int:
     panel_on = config.app.panel.enabled and not args.prod and not args.no_panel
     if panel_on:
         host = "127.0.0.1" if args.dev else config.app.panel.host
-        _start_panel(app, host, config.app.panel.port)
-        log.info("panel: http://%s:%d/api/state", host, config.app.panel.port)
+        port = args.port if args.port is not None else config.app.panel.port
+        if not 1 <= port <= 65535:
+            raise SystemExit(f"invalid --port {port}: must be between 1 and 65535")
+        _start_panel(app, host, port)
+        log.info("panel: http://%s:%d/api/state", host, port)
 
     if args.dev:
         log.info("keys: SPACE start/stop PTT | m model | l language | r reset | q quit")

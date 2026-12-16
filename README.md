@@ -23,7 +23,7 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 ```bash
 just setup     # create .venv and install deps
 just check     # pytest + ruff + config/persona validation
-just dev       # daemon + panel API on http://127.0.0.1:8080
+just dev       # daemon + panel API on http://127.0.0.1:8765
 ```
 
 In `just dev` (terminal focused):
@@ -36,7 +36,7 @@ In `just dev` (terminal focused):
 | `r` | reset conversation |
 | `q` | quit |
 
-Inspect the daemon: `curl http://127.0.0.1:8080/api/state`
+Inspect the daemon: `curl http://127.0.0.1:8765/api/state`
 
 ```bash
 just build     # compile config/persona.yaml -> build/persona.json (hash)

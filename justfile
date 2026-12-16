@@ -22,7 +22,7 @@ check: test
     {{python}} -m ruff check walkie tests scripts
     {{python}} scripts/build_persona.py --check
 
-# Daemon + panel on localhost:8080. mode: mock | config
+# Daemon + panel on localhost:8765. mode: mock | config
 dev mode="mock":
     {{python}} -m walkie --dev --backend {{mode}}
 

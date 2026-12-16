@@ -1,7 +1,7 @@
 # panel (Angular) — LAN admin panel
 
 Not part of the device UI: the walkie has **no screen**. This is a local-only
-instrument panel served by the daemon on `:8080` so you can observe and, later,
+instrument panel served by the daemon on `:8765` so you can observe and, later,
 drive the device from a laptop or phone browser.
 
 - Stack: Angular (latest stable), standalone components, no SSR, no NgRx.

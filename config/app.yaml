@@ -28,7 +28,7 @@ input:
 panel:
   enabled: true
   host: 127.0.0.1
-  port: 8080
+  port: 8765
 
 # Draft pin map for the Pi 5 — finalised by experiment E10.
 gpio:
