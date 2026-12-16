@@ -1,6 +1,6 @@
 # 0002 — Persistent LLM session vs stateless HTTP
 
-- **Status:** Proposed (closed by experiment E01)
+- **Status:** Accepted — option A (`litert_http`), provisional until E08 on the Pi
 - **Date:** 2026-12-16
 
 ## Context
@@ -35,4 +35,8 @@ conversation, on a Mac:
 
 ## Status
 
-Open — results are recorded in `experiments/E01-litert-http-vs-session.md`.
+Closed as **A** by E01 on the Mac (see `experiments/E01-litert-http-vs-session.md`):
+session gained 0.35 s on average (0.7 s on the first turn of a dialogue) and
+nothing on later turns, because `litert-lm serve` reuses the prompt prefix.
+Re-verify on the Pi in E08 (prefill is ~15–20× slower there, so the first-turn
+gap may exceed the 1.5 s adoption bar); reopen this ADR if it does.

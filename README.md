@@ -14,7 +14,8 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 - **English + Spanish** voice conversation, half-duplex.
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
-> **Status: M0 — boilerplate.** The daemon, state machine, config/persona
+> **Status: M0 boilerplate + Phase 0 experiments (E01–E04) done; Phase 1 (Pi)
+> next — see [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** The daemon, state machine, config/persona
 > pipeline, mock backends, LAN panel API stub (read-only), tests and the
 > experiment backlog exist. Real audio/LLM backends land in M1/M3.
 

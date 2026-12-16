@@ -33,6 +33,7 @@ package = false
 [tool.basedpyright]
 pythonVersion = "3.10"
 typeCheckingMode = "strict"
+reportMissingTypeStubs = false
 reportUnnecessaryTypeIgnoreComment = "error"
 include = ["walkie", "scripts", "tests"]
 venvPath = "."

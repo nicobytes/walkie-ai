@@ -5,10 +5,10 @@ to run the experiment.
 
 | ID | Experiment | Phase | Needs | Unblocks | Status |
 |---|---|---|---|---|---|
-| [E01](experiments/E01-litert-http-vs-session.md) | litert_http vs litert_session (Gemma E2B) | 0 | Mac + litert-lm | ADR-0002, transport | pending |
-| [E02](experiments/E02-coste-prefill.md) | Prefill cost of persona length | 0 | Mac + litert-lm | persona budget | pending |
-| [E03](experiments/E03-tts-por-frase.md) | Sentence-by-sentence TTS latency | 0 | Mac + moonshine-voice | splitter + TTS pipeline | pending |
-| [E04](experiments/E04-stt-es-en.md) | STT Spanish/English accuracy + latency | 0 | Mac + moonshine-voice | language strategy | pending |
+| [E01](experiments/E01-litert-http-vs-session.md) | litert_http vs litert_session (Gemma E2B) | 0 | Mac + litert-lm | [ADR-0002](decisions/0002-sesion-vs-http.md), transport | done |
+| [E02](experiments/E02-coste-prefill.md) | Prefill cost of persona length | 0 | Mac + litert-lm | persona budget | done |
+| [E03](experiments/E03-tts-por-frase.md) | Sentence-by-sentence TTS latency | 0 | Mac + moonshine-voice | splitter + TTS pipeline | done |
+| [E04](experiments/E04-stt-es-en.md) | STT Spanish/English accuracy + latency | 0 | Mac + moonshine-voice | language strategy | done |
 | [E05](experiments/E05-carga-ram-modelos.md) | Load time + RSS per model on Pi | 1 | Pi 5 (SSH) | RAM budget, swap design | pending |
 | [E06](experiments/E06-phi4-onnx-aarch64.md) | Phi-4 ONNX GenAI on aarch64 | 1 | Pi 5 (SSH) | Phi runtime | pending |
 | [E07](experiments/E07-llamacpp-phi4.md) | Phi-4 via llama.cpp (control) | 1 | Pi 5 (SSH) | Phi plan B | pending |
