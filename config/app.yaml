@@ -19,7 +19,7 @@ limits:
   history_turns: 4
 
 audio:
-  backend: "null"        # null | device
+  backend: "device"      # null | device
   sample_rate: 16000     # Moonshine STT expects 16 kHz mono
 
 input:
@@ -39,5 +39,6 @@ gpio:
   led: 18
 
 llm:
-  backend: mock          # mock | litert_http | litert_session | onnx_genai
+  backend: litert_http   # mock | litert_http | litert_session | onnx_genai
   default_model: gemma4-e2b
+  port: 9391

@@ -51,8 +51,10 @@ Every external dependency is a `Protocol` in its own module:
 | TTS | moonshine-voice (M1/M2) | `audio/tts.py::MockTTS` |
 | LLM | LiteRT-LM / ONNX GenAI (M1/M3) | `llm/mock.py::MockBackend` |
 
-M0 wires only mock backends. `walkie/__main__.py::build_app` raises a clear
-error when a config requests a backend that is not implemented yet.
+M1 wires the real Mac/Pi backends: `litert_http` (LLM), `audio/device.py`
+(sounddevice), `audio/stt.py::MoonshineSTT` and `audio/tts.py::MoonshineTTS`.
+`walkie/__main__.py::build_app` raises a clear error when a config requests a
+backend that is not implemented yet (web input, gpio, session/onnx runtimes).
 
 ## Test levels
 

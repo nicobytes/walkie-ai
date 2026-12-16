@@ -77,6 +77,7 @@ class AppConfig:
     gpio: GpioConfig
     llm_backend: str
     default_model: str
+    llm_port: int = 9391
 
 
 @dataclass(frozen=True)
@@ -229,6 +230,9 @@ def load_app(path: Path) -> AppConfig:
             f"{path}: llm.backend {llm_backend!r} not in {sorted(VALID_LLM_BACKENDS)}"
         )
     default_model = str(_require(raw_llm, "default_model", f"{path}:llm"))
+    llm_port = int(raw_llm.get("port", 9391))
+    if not 1 <= llm_port <= 65535:
+        raise ConfigError(f"{path}: llm.port must be between 1 and 65535")
 
     return AppConfig(
         languages=tuple(languages),
@@ -240,6 +244,7 @@ def load_app(path: Path) -> AppConfig:
         gpio=gpio,
         llm_backend=llm_backend,
         default_model=default_model,
+        llm_port=llm_port,
     )
 
 

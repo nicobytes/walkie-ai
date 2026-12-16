@@ -24,9 +24,13 @@ check: test typecheck
     {{run}} ruff check walkie tests scripts
     {{run}} python scripts/build_persona.py --check
 
-# Daemon + panel on localhost:8765. mode: mock | config
+# Daemon + panel on localhost:8765. mode: mock | config | litert_http
 dev mode="mock":
     {{run}} python -m walkie --dev --backend {{mode}}
+
+# Daemon + panel with real litert_http + device audio + Moonshine (Mac).
+dev-real:
+    {{run}} python -m walkie --dev --backend litert_http
 
 # Compile config/persona.yaml into build/persona.json (versioned artifact).
 build:

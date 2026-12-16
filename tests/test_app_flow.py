@@ -153,6 +153,9 @@ def test_failure_enters_error_and_reset_recovers():
         ) -> str:
             raise RuntimeError("boom")
 
+        def close(self) -> None:
+            return None
+
     app, _ = _build(llm=FailingLLM())
     app.handle(InputEvent("ptt_press"))
     app.handle(InputEvent("ptt_release"))

@@ -14,17 +14,19 @@ hold PTT ──► speak ──► release ──► STT ──► local LLM ─
 - **English + Spanish** voice conversation, half-duplex.
 - **Designed by experiments:** see [`specs/`](specs/README.md).
 
-> **Status: M0 boilerplate + Phase 0 experiments (E01–E04) done; Phase 1 (Pi)
-> next — see [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** The daemon, state machine, config/persona
-> pipeline, mock backends, LAN panel API stub (read-only), tests and the
-> experiment backlog exist. Real audio/LLM backends land in M1/M3.
+> **Status: M0 boilerplate + Phase 0 experiments (E01–E04) done; M1 daemon
+> backends done (Mac), Angular panel + Phase 1 (Pi) pending — see
+> [`docs/handoff-phase1.md`](docs/handoff-phase1.md).** Real `litert_http` LLM,
+> `sounddevice` audio, Moonshine STT/TTS, panel input/SSE API and mock mode
+> exist; streaming sentence TTS lands in M2.
 
 ## Quickstart (laptop, mock mode)
 
 ```bash
 just setup     # sync .venv with uv (add extra="--extra voice" for ML/audio deps)
 just check     # pytest + ruff + config/persona validation
-just dev       # daemon + panel API on http://127.0.0.1:8765
+just dev       # daemon + panel API on http://127.0.0.1:8765 (mock backends)
+just dev-real  # real Gemma via litert_http + mic/speaker + Moonshine STT/TTS
 ```
 
 In `just dev` (terminal focused):

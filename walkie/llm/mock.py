@@ -59,3 +59,6 @@ class MockBackend:
             if self.delay_per_word:
                 time.sleep(self.delay_per_word)
         return reply
+
+    def close(self) -> None:
+        return None

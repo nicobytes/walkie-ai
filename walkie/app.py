@@ -89,6 +89,8 @@ class WalkieApp:
 
     def start(self) -> None:
         self.llm.load()
+        self.stt.load()
+        self.tts.load()
         self.input.start(self.submit)
         log.info(
             "walkie-ai %s ready: model=%s language=%s persona=%s (%s)",
