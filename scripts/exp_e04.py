@@ -7,12 +7,17 @@ import argparse
 import math
 import re
 import statistics
+import sys
 import time
 import wave
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 ES_PROMPTS = [
     "Hola Walkie, ¿qué hora es en Tokio ahora mismo?",
@@ -98,6 +103,21 @@ def _transcribe(recognizer: Any, audio_16k: np.ndarray) -> tuple[str, float]:
     return text, dt_ms
 
 
+def _load_whisper(model_size: str) -> Any:
+    from walkie.audio.whisper import WhisperSTT
+
+    stt = WhisperSTT(model_size=model_size, compute_type="int8", beam_size=1)
+    stt.load()
+    return stt
+
+
+def _transcribe_whisper(stt: Any, audio_16k: np.ndarray, language: str) -> tuple[str, float]:
+    t0 = time.perf_counter()
+    text: str = stt.transcribe(audio_16k, 16000, language)
+    dt_ms = (time.perf_counter() - t0) * 1000.0
+    return text, dt_ms
+
+
 def _read_wav(path: Path) -> tuple[np.ndarray, int]:
     with wave.open(str(path), "rb") as wf:
         sr = wf.getframerate()
@@ -134,17 +154,18 @@ def _build_dir_clips(wav_dir: Path) -> list[tuple[str, str, np.ndarray, int]]:
     return clips
 
 
-def run_e04(clips: list[tuple[str, str, np.ndarray, int]]) -> None:
-    if not clips:
-        raise SystemExit("No clips found to evaluate.")
-
-    recognizers = {"es": _load_stt("es"), "en": _load_stt("en")}
-
+def _evaluate(
+    clips: list[tuple[str, str, np.ndarray, int]],
+    backend: str,
+    recognizers: dict[str, Any] | None,
+    whisper: Any | None,
+) -> None:
     latencies: dict[str, list[float]] = {"es": [], "en": []}
     same_overlaps: dict[str, list[float]] = {"es": [], "en": []}
     same_failures: dict[str, int] = {"es": 0, "en": 0}
     wrong_outputs: dict[str, list[str]] = {"es": [], "en": []}
 
+    print(f"\n== backend: {backend} ==")
     print(f"{'lang':<4} {'dur_s':>5} {'same_ms':>8} {'overlap':>7} {'same_text'} | {'wrong_text'}")
     print("-" * 100)
 
@@ -153,8 +174,14 @@ def run_e04(clips: list[tuple[str, str, np.ndarray, int]]) -> None:
         audio_16k = resample_audio(raw_audio, src_rate, 16000)
         dur_s = audio_16k.size / 16000.0
 
-        same_text, same_ms = _transcribe(recognizers[lang], audio_16k)
-        wrong_text, _ = _transcribe(recognizers[other], audio_16k)
+        if backend.startswith("whisper"):
+            assert whisper is not None
+            same_text, same_ms = _transcribe_whisper(whisper, audio_16k, lang)
+            wrong_text, _ = _transcribe_whisper(whisper, audio_16k, other)
+        else:
+            assert recognizers is not None
+            same_text, same_ms = _transcribe(recognizers[lang], audio_16k)
+            wrong_text, _ = _transcribe(recognizers[other], audio_16k)
 
         overlap = _word_overlap(reference, same_text)
         latencies[lang].append(same_ms)
@@ -183,15 +210,38 @@ def run_e04(clips: list[tuple[str, str, np.ndarray, int]]) -> None:
         )
 
 
+def run_e04(
+    clips: list[tuple[str, str, np.ndarray, int]],
+    backend: str = "moonshine",
+    whisper_model: str = "small",
+) -> None:
+    if not clips:
+        raise SystemExit("No clips found to evaluate.")
+
+    if backend in ("moonshine", "both"):
+        recognizers = {"es": _load_stt("es"), "en": _load_stt("en")}
+        _evaluate(clips, "moonshine", recognizers, None)
+    if backend in ("whisper", "both"):
+        whisper = _load_whisper(whisper_model)
+        _evaluate(clips, f"whisper-{whisper_model}", None, whisper)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run E04 Spanish/English STT evaluation")
     parser.add_argument(
         "--dir", type=Path, default=None, help="directory with es/*.wav and en/*.wav"
     )
+    parser.add_argument(
+        "--backend",
+        choices=["moonshine", "whisper", "both"],
+        default="moonshine",
+        help="STT backend to evaluate",
+    )
+    parser.add_argument("--whisper-model", default="small", help="faster-whisper model size")
     args = parser.parse_args(argv)
 
     clips = _build_dir_clips(args.dir) if args.dir else _build_synth_clips()
-    run_e04(clips)
+    run_e04(clips, args.backend, args.whisper_model)
     return 0
 
 

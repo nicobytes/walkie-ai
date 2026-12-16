@@ -72,10 +72,10 @@ recordings/es/01.wav ... 10 clips
 recordings/en/01.wav ... 10 clips
 ```
 
-Run the existing Moonshine clip benchmark on the Pi:
+Run the clip benchmark on the Pi (Moonshine, Whisper or both):
 
 ```bash
-uv run python scripts/exp_e04.py --dir recordings/
+uv run python scripts/exp_e04.py --dir recordings/ --backend both --whisper-model small
 ```
 
 For Whisper (the prototype STT), time the same clips via the replay helper or a
