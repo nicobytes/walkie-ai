@@ -1,0 +1,17 @@
+[Unit]
+Description=walkie-ai screenless voice walkie-talkie
+After=network.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+WorkingDirectory={{PROJECT_DIR}}
+ExecStart={{PROJECT_DIR}}/.venv/bin/python -m walkie --prod
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=XDG_RUNTIME_DIR=/run/user/{{UID}}
+
+[Install]
+WantedBy=multi-user.target

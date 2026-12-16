@@ -1,0 +1,24 @@
+walkie-ai
+Copyright 2026 Nicolas Molina Monroy
+
+This project is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Attribution and prior art
+-------------------------
+The architecture and operational patterns (LiteRT-LM + Moonshine STT/TTS
+pipeline, sentence-chunked TTS, synthesized audio cues, systemd appliance
+layout) are inspired by google-gemma/gemma-translator (Copyright 2026 Google
+LLC, Apache-2.0):
+  https://github.com/google-gemma/gemma-translator
+
+No source code from that project is vendored verbatim; the relationship is
+conceptual and documented here for attribution.
+
+Third-party runtime dependencies (not vendored, installed separately)
+---------------------------------------------------------------------
+- LiteRT-LM (Google LLC)                 Apache-2.0
+- Gemma models (Google LLC)              Gemma Terms of Use
+- Phi-4-mini-instruct (Microsoft)        MIT
+- ONNX Runtime GenAI (Microsoft)         MIT
+- Moonshine / moonshine-voice            MIT
+- llama.cpp (ggml-org)                   MIT

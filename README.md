@@ -1,0 +1,90 @@
+# walkie-ai
+
+A screenless, offline, push-to-talk **walkie-talkie for the Raspberry Pi 5
+(8 GB)**. Hold the button, speak, let go — the on-device model answers by
+voice. No display, no browser, no cloud.
+
+```
+hold PTT ──► speak ──► release ──► STT ──► local LLM ──► sentence TTS ──► speaker
+```
+
+- **No UI on the device:** 4 buttons (PTT, MODEL, LANG, RESET) + 1 RGB LED + audio cues.
+- **Model slots:** `gemma3-1b` / `gemma4-e2b` via LiteRT-LM, `phi4-mini` via ONNX Runtime GenAI.
+- **Persona in code:** edit `config/persona.yaml`, `just build`, `just deploy`.
+- **English + Spanish** voice conversation, half-duplex.
+- **Designed by experiments:** see [`specs/`](specs/README.md).
+
+> **Status: M0 — boilerplate.** The daemon, state machine, config/persona
+> pipeline, mock backends, LAN panel API stub (read-only), tests and the
+> experiment backlog exist. Real audio/LLM backends land in M1/M3.
+
+## Quickstart (laptop, mock mode)
+
+```bash
+just setup     # create .venv and install deps
+just check     # pytest + ruff + config/persona validation
+just dev       # daemon + panel API on http://127.0.0.1:8080
+```
+
+In `just dev` (terminal focused):
+
+| Key | Action |
+|---|---|
+| `Space` | PTT: press once to start recording, again to stop (toggle, since terminals have no key-up) |
+| `m` | next model slot |
+| `l` | next language |
+| `r` | reset conversation |
+| `q` | quit |
+
+Inspect the daemon: `curl http://127.0.0.1:8080/api/state`
+
+```bash
+just build     # compile config/persona.yaml -> build/persona.json (hash)
+just bench     # list planned benchmarks (E01–E03, E08)
+just validate  # validate persona + config without network
+```
+
+## Repository layout
+
+```
+config/      app.yaml (languages, limits, pins) · models.yaml (slots) · persona.yaml
+walkie/      daemon: states, app, config, persona, hw/, audio/, llm/, api/
+specs/       objective, constraints, decisions (ADRs), 12 experiment cards, backlog
+tests/       L0 unit tests (no network, no models, no hardware)
+scripts/     build_persona, bench (skeleton), replay (skeleton), deploy_pi
+deploy/      systemd unit + Pi bootstrap draft
+hardware/    BOM, wiring, parametric OpenSCAD case            (added in M4/M6)
+panel/       Angular LAN admin panel                          (scaffolded in M1)
+docs/        architecture.md
+```
+
+## Roadmap
+
+| Milestone | Deliverable |
+|---|---|
+| M0 | Boilerplate, state machine, mocks, specs + 12 experiments |
+| M1 | Angular panel (state + PTT), Gemma via `litert_http`, real mic + speaker on Mac |
+| M2 | Streaming tokens + sentence-by-sentence TTS + persona build/deploy |
+| M3 | `bench.py` works; session workers (litert_session, onnx_genai, llama.cpp) |
+| M4 | GPIO buttons + RGB LED on the Pi |
+| M5 | Model manager: swap + RAM guard + spoken notice |
+| M6 | OpenSCAD case, BOM, wiring, assembly guide |
+| M7 | Panel: persona editing, model switch, bench table |
+
+## Design rules
+
+- **The device is headless.** No Chromium, no kiosk, no Node on the Pi.
+- **Every decision comes from an experiment** in `specs/experiments/`. No
+  number, no decision.
+- **Swap = stop then start.** 8 GB cannot hold Gemma + Phi-4 at once; the
+  voice notice plays before the old worker stops.
+- **Answer speed beats answer length.** Cap output tokens; speak the first
+  sentence as soon as it is ready.
+- **Audio path A is a codec HAT** (WM8960 / ReSpeaker 2-Mic). Raw INMP441 +
+  MAX98357A on the same Pi needs a custom overlay and is not v1.
+
+## Credits and license
+
+Apache-2.0 — see [LICENSE](LICENSE). Pipeline patterns are inspired by
+[google-gemma/gemma-translator](https://github.com/google-gemma/gemma-translator)
+(Apache-2.0); attribution is in [NOTICE](NOTICE).

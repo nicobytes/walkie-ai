@@ -1,0 +1,43 @@
+# Runtime configuration for the walkie-ai daemon.
+# Mock mode works on any laptop; device/gpio backends land in M1/M4.
+
+languages:
+  - code: es
+    stt: es
+    tts: es-es
+    default: true
+  - code: en
+    stt: en
+    tts: en-us
+
+limits:
+  # Hard cap on generated answer tokens: the single biggest latency lever.
+  max_answer_tokens: 150
+  # Success criterion: first audio <= this many seconds after PTT release.
+  first_audio_target_s: 3.0
+  # Assistant/user turns kept in conversation history.
+  history_turns: 4
+
+audio:
+  backend: "null"        # null | device
+  sample_rate: 16000     # Moonshine STT expects 16 kHz mono
+
+input:
+  backend: keyboard      # keyboard (dev) | web (panel button) | gpio (Pi)
+
+panel:
+  enabled: true
+  host: 127.0.0.1
+  port: 8080
+
+# Draft pin map for the Pi 5 — finalised by experiment E10.
+gpio:
+  ptt: 17
+  model: 27
+  lang: 22
+  reset: 5
+  led: 18
+
+llm:
+  backend: mock          # mock | litert_http | litert_session | onnx_genai
+  default_model: gemma4-e2b
